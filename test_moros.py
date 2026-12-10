@@ -92,4 +92,21 @@ class PackagingTests(unittest.TestCase):
             rows=archive_games(p)
             self.assertEqual(len(rows),1);self.assertEqual(rows[0].platform,"Wii")
             self.assertEqual(set(x.name for x in p.iterdir()),{"game.wbfs","other.txt"})
+class AppearanceTests(unittest.TestCase):
+    def test_migrate_and_validate(self):
+        from moros_core import normalize_preferences, DEFAULT_PREFERENCES
+        self.assertEqual(normalize_preferences(None),DEFAULT_PREFERENCES)
+        self.assertEqual(normalize_preferences({"reduce_motion":True})["card_height"],116)
+        p=normalize_preferences({"card_height":220,"page_size":True,"grid_columns":99,"cover_art":False})
+        self.assertEqual(p["card_height"],220);self.assertEqual(p["page_size"],24)
+        self.assertEqual(p["grid_columns"],0);self.assertFalse(p["cover_art"])
+    def test_persistence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            l=Library(Path(tmp)/"library.json")
+            l.preferences.update({"grid_columns":3,"card_height":172,"quick_actions":False,"page_size":48})
+            l.save();self.assertEqual(Library(l.path).preferences,l.preferences)
+    def test_responsive_columns(self):
+        from moros_core import grid_columns
+        self.assertEqual(grid_columns(240,4),1);self.assertEqual(grid_columns(950,0),3)
+        self.assertEqual(grid_columns(1900,2),2);self.assertEqual(grid_columns(1900,0),4)
 if __name__=="__main__":unittest.main()

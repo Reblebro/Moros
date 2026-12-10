@@ -33,6 +33,17 @@ jobs:
               for page in ('Home', 'Library', 'Accounts', 'Emulation', 'Downloads', 'Settings'):
                   app.navigate(page)
                   root.update()
+              app.navigate('Settings')
+              app.set_preference('card_height',220)
+              app.set_preference('grid_columns',1)
+              app.set_preference('quick_actions',False)
+              assert Library(lib.path).preferences['card_height']==220
+              app.navigate('Library')
+              root.update()
+              assert app.rendered_columns==1
+              app.navigate('Settings')
+              app.reset_appearance()
+              assert lib.preferences['card_height']==116
               app.navigate('Library')
               app.select(g.id)
               root.update()

@@ -4,9 +4,26 @@ from pathlib import Path
 import json, os, re, shutil, subprocess, tempfile, time, hashlib, csv
 from urllib.parse import urlencode
 
-VERSION = "0.1.0-dev.4"
+VERSION = "0.1.0-dev.5"
 SOURCES = ("Steam", "Heroic", "GOG Galaxy", "Rockstar", "Local")
 FORMATS = {".apk":"Android", ".xapk":"Android", ".ipa":"iOS", ".wbfs":"Wii", ".rvz":"GameCube / Wii", ".gcm":"GameCube", ".iso":"Disc image", ".nes":"NES", ".sfc":"SNES", ".gba":"Game Boy Advance", ".n64":"Nintendo 64", ".nds":"Nintendo DS", ".chd":"Disc image", ".cue":"Disc image"}
+CARD_HEIGHTS = (88, 116, 172, 220)
+PAGE_SIZES = (12, 24, 48)
+DEFAULT_PREFERENCES = {"reduce_motion":False,"card_height":116,"grid_columns":0,"page_size":24,"cover_art":True,"quick_actions":True}
+def normalize_preferences(raw):
+    result=dict(DEFAULT_PREFERENCES)
+    if not isinstance(raw,dict):return result
+    for k in ("reduce_motion","cover_art","quick_actions"):
+        if type(raw.get(k)) is bool:result[k]=raw[k]
+    for k,allowed in (("card_height",CARD_HEIGHTS),("grid_columns",(0,1,2,3,4)),("page_size",PAGE_SIZES)):
+        if type(raw.get(k)) is int and raw[k] in allowed:result[k]=raw[k]
+    return result
+
+def grid_columns(width,preferred=0):
+    # Reserve enough room for title, card controls, padding and focus targets.
+    fit=max(1,min(4,int(width)//310))
+    return min(fit,preferred) if preferred in (1,2,3,4) else fit
+
 @dataclass
 class Game:
     id: str
@@ -29,13 +46,13 @@ class Library:
     def __init__(self, path):
         self.path = Path(path)
         self.games = {}
-        self.preferences = {"reduce_motion": False}
+        self.preferences = dict(DEFAULT_PREFERENCES)
         if self.path.exists():
             data = json.loads(self.path.read_text(encoding="utf-8"))
             if data.get("schema") != 1:
                 raise ValueError("Unsupported library schema")
             self.games = {g["id"]: Game(**g) for g in data["games"]}
-            self.preferences.update({k:v for k,v in data.get("preferences",{}).items() if k=="reduce_motion" and isinstance(v,bool)})
+            self.preferences = normalize_preferences(data.get("preferences",{}))
     def save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         fd, tmp = tempfile.mkstemp(prefix=".moros-", dir=self.path.parent)

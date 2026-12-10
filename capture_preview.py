@@ -26,7 +26,7 @@ def capture():
         root.geometry("1120x740+20+20")
         app=Moros(root,lib)
         root.geometry("1120x740+20+20")
-        for page in ("Home","Library","Accounts","Emulation"):
+        for page in ("Home","Library","Accounts","Emulation","Settings"):
             app.navigate(page)
             root.update_idletasks()
             root.update()

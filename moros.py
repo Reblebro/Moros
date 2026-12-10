@@ -3,9 +3,9 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog
 from pathlib import Path
 import math, random, time, os, threading, queue, hashlib
-from tkinter import ttk
+from tkinter import ttk, font as tkfont
 from moros_accounts import fetch_steam_catalog
-from moros_core import Library, SOURCES, FORMATS, VERSION, source_roots, launch, discover_games, archive_games
+from moros_core import Library, SOURCES, FORMATS, VERSION, source_roots, launch, discover_games, archive_games, DEFAULT_PREFERENCES, grid_columns
 from moros_art import cover_photo
 
 BG="#080b17"; PANEL="#101629"; CARD="#171f36"; TEXT="#eef2ff"; MUTED="#9caac9"; ACC="#9c8cff"; CYAN="#80d9e9"
@@ -33,8 +33,14 @@ def label(parent,text,size=11,color=TEXT,**kw):
 
 class Moros:
     def __init__(self,root,library):
-        self.root=root; self.lib=library; self.page="Home";self.filter="All";self.detail_id=None;self.jobs=[];self.reduce=library.preferences["reduce_motion"];self.page_index=0;self.page_size=24;self.source_filter=tk.StringVar(value="All sources");self.syncing=False;self.sync_results=queue.Queue();self.scan_results=queue.Queue();self.scanning=False;self.search_timer=None
+        self.root=root; self.lib=library; self.page="Home";self.filter="All";self.detail_id=None;self.jobs=[];self.reduce=library.preferences["reduce_motion"];self.page_index=0;self.page_size=library.preferences["page_size"];self.source_filter=tk.StringVar(value="All sources");self.syncing=False;self.sync_results=queue.Queue();self.scan_results=queue.Queue();self.scanning=False;self.search_timer=None;self.resize_timer=None;self.rendered_columns=0
         root.title("Moros • Omnivareth");root.geometry("1120x740");root.minsize(800,570);root.configure(bg=BG)
+        style=ttk.Style(root)
+        if "clam" in style.theme_names():style.theme_use("clam")
+        style.configure("Moros.TCombobox",fieldbackground=CARD,background=PANEL,foreground=TEXT,arrowcolor=CYAN,bordercolor=CARD)
+        style.map("Moros.TCombobox",fieldbackground=[("readonly",CARD)],foreground=[("readonly",TEXT)])
+        root.option_add("*TCombobox*Listbox.background",CARD)
+        root.option_add("*TCombobox*Listbox.foreground",TEXT)
         root.grid_columnconfigure(1,weight=1);root.grid_rowconfigure(0,weight=1)
         self.nav=tk.Frame(root,bg=PANEL,width=208);self.nav.grid(row=0,column=0,sticky="ns");self.nav.grid_propagate(False)
         brand=tk.Canvas(self.nav,bg=PANEL,height=112,width=208,highlightthickness=0);brand.pack(fill="x")
@@ -58,7 +64,7 @@ class Moros:
         self.canvas.configure(yscrollcommand=self.scroll.set)
         self.body=tk.Frame(self.canvas,bg=BG);self.window=self.canvas.create_window((0,0),window=self.body,anchor="nw")
         self.body.bind("<Configure>",lambda e:self.canvas.configure(scrollregion=self.canvas.bbox("all")))
-        self.canvas.bind("<Configure>",lambda e:self.canvas.itemconfigure(self.window,width=e.width))
+        self.canvas.bind("<Configure>",self.resize_canvas)
         root.bind("<Button-4>",lambda e:self.canvas.yview_scroll(-3,"units"));root.bind("<Button-5>",lambda e:self.canvas.yview_scroll(3,"units"))
         self.status=tk.StringVar(value="Ready • Your library stays on this device.")
         label(main,"",9,MUTED,textvariable=self.status,anchor="w").grid(row=3,column=0,sticky="ew",padx=24,pady=8)
@@ -87,6 +93,42 @@ class Moros:
         self.page=page;self.filter="All";self.page_index=0;self.source_filter.set("All sources");self.query.set("");self.detail_id=None
         if self.search_timer is not None:self.root.after_cancel(self.search_timer);self.search_timer=None
         self.canvas.yview_moveto(0);self.paint_hero();self.render()
+    def resize_canvas(self,event):
+        self.canvas.itemconfigure(self.window,width=event.width)
+        if self.page not in ("Library","Home","Emulation"):return
+        cols=grid_columns(event.width,self.lib.preferences["grid_columns"])
+        if cols!=self.rendered_columns:
+            if self.resize_timer is not None:self.root.after_cancel(self.resize_timer)
+            self.resize_timer=self.root.after(120,self.render_resize)
+    def render_resize(self):
+        self.resize_timer=None
+        if self.page in ("Library","Home","Emulation"):self.render()
+    def set_preference(self,key,value):
+        old=self.lib.preferences.copy()
+        self.lib.preferences[key]=value
+        try:self.lib.save()
+        except OSError as e:
+            self.lib.preferences=old
+            messagebox.showerror("Preferences could not be saved",str(e));return
+        self.apply_preferences()
+    def apply_preferences(self):
+        self.reduce=self.lib.preferences["reduce_motion"]
+        self.page_size=self.lib.preferences["page_size"]
+        self.page_index=0
+        self.paint_hero();self.render()
+    def reset_appearance(self):
+        old=self.lib.preferences.copy()
+        self.lib.preferences=dict(DEFAULT_PREFERENCES)
+        try:self.lib.save()
+        except OSError as e:
+            self.lib.preferences=old
+            messagebox.showerror("Preferences could not be saved",str(e));return
+        self.apply_preferences()
+    def preference_row(self,title,key,choices):
+        label(self.body,title,11,MUTED).pack(anchor="w",pady=(12,4))
+        row=tk.Frame(self.body,bg=BG);row.pack(anchor="w",fill="x")
+        for text,value in choices:
+            Pill(row,text,lambda k=key,v=value:self.set_preference(k,v),98,self.lib.preferences[key]==value,BG).pack(side="left",padx=(0,6))
     def search_changed(self):
         self.page_index=0
         if self.search_timer is not None:self.root.after_cancel(self.search_timer)
@@ -200,8 +242,14 @@ class Moros:
                 code=proc.poll();label(self.body,f"{title}  •  "+("Process active" if code is None else f"Process exited ({code})"),12).pack(anchor="w",pady=5)
             Pill(self.body,"Refresh activity",self.render,160,False,BG).pack(anchor="w",pady=12);return
         if self.page=="Settings":
-            self.heading("Appearance","Ambient stars move slowly. Disable motion for a calmer, lower-power interface.")
-            Pill(self.body,"Motion: "+("off" if self.reduce else "on"),self.toggle_motion,164,False,BG).pack(anchor="w")
+            self.heading("Appearance","Changes apply immediately and are saved on this device.")
+            self.preference_row("Game artwork height (pixels)","card_height",[("88 compact",88),("116 default",116),("172 large",172),("220 XL",220)])
+            self.preference_row("Grid columns (limited by available width)","grid_columns",[("Auto",0),("1",1),("2",2),("3",3),("4",4)])
+            self.preference_row("Games per page","page_size",[("12",12),("24",24),("48",48)])
+            self.preference_row("Cached cover artwork","cover_art",[("Show",True),("Space art",False)])
+            self.preference_row("Quick actions on cards","quick_actions",[("Show",True),("Hide",False)])
+            self.preference_row("Ambient animation","reduce_motion",[("On",False),("Off",True)])
+            Pill(self.body,"Reset appearance",self.reset_appearance,168,False,BG).pack(anchor="w",pady=14)
             self.heading("Storage",str(self.lib.path))
             Pill(self.body,"Check local paths",self.refresh_presence,172,False,BG).pack(anchor="w")
             self.heading("Native integration","Linux host preview. Voramnia graphics, process, storage and account adapters are pending.")
@@ -219,13 +267,13 @@ class Moros:
             filters=tk.Frame(self.body,bg=BG);filters.pack(fill="x",pady=7)
             sourcebar=tk.Frame(self.body,bg=BG);sourcebar.pack(fill="x",pady=4)
             label(sourcebar,"Source",10,MUTED).pack(side="left",padx=(0,10))
-            choices=ttk.Combobox(sourcebar,textvariable=self.source_filter,values=("All sources",)+SOURCES,state="readonly",width=20)
+            choices=ttk.Combobox(sourcebar,textvariable=self.source_filter,values=("All sources",)+SOURCES,state="readonly",width=20,style="Moros.TCombobox")
             choices.pack(side="left");choices.bind("<<ComboboxSelected>>",lambda e:self.search_changed())
             if self.source_filter.get()!="All sources":games=[g for g in games if g.source==self.source_filter.get()]
-            for name in ("All","Installed","Owned / remote","Favorites"):
+            for name in ("All","Installed","Remote","Favorites"):
                 Pill(filters,name,lambda n=name:self.set_filter(n),116,self.filter==name,BG).pack(side="left",padx=(0,8))
             if self.filter=="Installed":games=[g for g in games if g.installed]
-            if self.filter=="Owned / remote":games=[g for g in games if not g.installed]
+            if self.filter=="Remote":games=[g for g in games if not g.installed]
             if self.filter=="Favorites":games=[g for g in games if g.favorite]
             games.sort(key=lambda g:g.title.casefold())
         q=self.query.get().strip().casefold()
@@ -245,40 +293,49 @@ class Moros:
         if self.page_index+1<pages:Pill(pager,"Next",lambda:self.change_page(1),84,False,BG).pack(side="right",padx=3)
         if self.page_index>0:Pill(pager,"Previous",lambda:self.change_page(-1),100,False,BG).pack(side="right",padx=3)
         grid=tk.Frame(self.body,bg=BG);grid.pack(fill="x",pady=8)
-        for col in range(2):grid.grid_columnconfigure(col,weight=1,uniform="g")
+        cols=grid_columns(self.canvas.winfo_width(),self.lib.preferences["grid_columns"])
+        self.rendered_columns=cols
+        height=self.lib.preferences["card_height"]
+        for col in range(cols):grid.grid_columnconfigure(col,weight=1,uniform="g")
         for i,g in enumerate(games):
-            tile=tk.Frame(grid,bg=PANEL,padx=12,pady=10);tile.grid(row=i//2,column=i%2,sticky="nsew",padx=(0,10),pady=(0,10))
-            art=tk.Canvas(tile,height=116,bg=PANEL,highlightthickness=0,cursor="hand2",takefocus=1);art.pack(fill="x")
-            def draw(e=None,c=art,game=g):
+            tile=tk.Frame(grid,bg=PANEL,padx=10,pady=8);tile.grid(row=i//cols,column=i%cols,sticky="nsew",padx=(0,10),pady=(0,10))
+            art=tk.Canvas(tile,height=height,bg=PANEL,highlightthickness=0,cursor="hand2",takefocus=1);art.pack(fill="x")
+            def draw(e=None,c=art,game=g,h=height):
                 w=c.winfo_width();c.delete("all")
                 seed=int(hashlib.sha256(game.id.encode()).hexdigest()[:8],16)
                 rng=random.Random(seed)
                 palettes=[("#161a36","#49417c","#a9a1ff"),("#102b37","#26566b","#80d9e9"),("#28182c","#6b365a","#e6acd1"),("#162c2c","#355f50","#9de1b4")]
                 dark,mid,light=palettes[seed%len(palettes)]
-                roundrect(c,1,1,w-1,115,14,fill=dark,outline=mid)
+                roundrect(c,1,1,max(2,w-1),h-1,14,fill=dark,outline=mid)
                 for _ in range(26):
-                    x=rng.randrange(max(1,w));y=rng.randrange(6,110)
+                    x=rng.randrange(max(1,w));y=rng.randrange(6,h-6)
                     c.create_oval(x,y,x+1,y+1,fill=light,outline="")
-                cx=w-64;cy=49;r=33+seed%12
+                cx=w-64;cy=(h-42)//2;r=min(33+seed%12,max(12,(h-42)//2))
                 c.create_oval(cx-r,cy-r,cx+r,cy+r,fill=mid,outline=light,width=1)
                 c.create_arc(cx-r-17,cy-14,cx+r+17,cy+14,start=170,extent=200,outline=light,style="arc",width=2)
-                c.photo=cover_photo(game,max(1,w-8),70)
+                c.photo=cover_photo(game,max(1,w-8),max(16,h-46)) if self.lib.preferences["cover_art"] else None
                 if c.photo:c.create_image(4,3,image=c.photo,anchor="nw")
                 else:c.create_text(14,18,text=game.source.upper(),fill=light,font=(FONT,8,"bold"),anchor="w")
                 title=game.custom_title or game.title
-                c.create_rectangle(3,73,max(3,w-3),112,fill=dark,outline="")
-                c.create_text(14,91,text=title[:34]+("…" if len(title)>34 else ""),fill=TEXT,font=(FONT,12,"bold"),anchor="w")
+                c.create_rectangle(3,h-43,max(3,w-3),h-4,fill=dark,outline="")
+                font=tkfont.Font(root=self.root,family=FONT,size=12,weight="bold")
+                available=max(1,w-28)
+                display=title
+                while display and font.measure(display+("…" if display!=title else ""))>available:display=display[:-1]
+                if display!=title:display+="…"
+                c.create_text(14,h-25,text=display,fill=TEXT,font=(FONT,12,"bold"),anchor="w")
             art.bind("<Configure>",draw);art.bind("<Button-1>",lambda e,gid=g.id:self.select(gid));art.bind("<Return>",lambda e,gid=g.id:self.select(gid))
             label(tile,g.source+"  /  "+g.platform+"  •  "+("Local record" if g.installed else "Not installed"),9,MUTED).pack(anchor="w",pady=6)
-            actions=tk.Frame(tile,bg=PANEL);actions.pack(fill="x")
-            if g.launch_kind and g.installed:Pill(actions,"Play",lambda game=g:self.play(game),84,True).pack(side="left",padx=(0,5))
-            Pill(actions,"Details",lambda gid=g.id:self.select(gid),92).pack(side="left",padx=(0,5))
-            Pill(actions,"★" if g.favorite else "☆",lambda game=g:self.favorite(game),42).pack(side="right")
+            if self.lib.preferences["quick_actions"]:
+                actions=tk.Frame(tile,bg=PANEL);actions.pack(fill="x")
+                if g.launch_kind and g.installed:Pill(actions,"Play",lambda game=g:self.play(game),74,True).pack(side="left",padx=(0,5))
+                Pill(actions,"Details",lambda gid=g.id:self.select(gid),82).pack(side="left",padx=(0,5))
+                Pill(actions,"★" if g.favorite else "☆",lambda game=g:self.favorite(game),42).pack(side="right")
     def select(self,gid):
         self.detail_id=gid;self.render();self.canvas.yview_moveto(0)
     def set_filter(self,f):self.filter=f;self.page_index=0;self.render()
     def toggle_motion(self):
-        self.reduce=not self.reduce;self.lib.preferences["reduce_motion"]=self.reduce;self.lib.save();self.paint_hero();self.render()
+        self.set_preference("reduce_motion",not self.reduce)
     def details(self,g):
         f=tk.Frame(self.body,bg=PANEL,padx=14,pady=14);f.pack(fill="x",pady=8)
         label(f,g.custom_title or g.title,19).pack(anchor="w")

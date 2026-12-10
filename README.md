@@ -1,6 +1,6 @@
 # MOROS | Constellation
 
-**0.1.0-dev.4** — independent implementation, no Orbit code reused.
+**0.1.0-dev.5** — independent implementation, no Orbit code reused.
 
 Moros is the future built-in game hub for Voramnia. This checkpoint is a real Linux host preview, not a native Voramnia build. It uses Python 3 and Tk; no browser wrapper or stored credentials. Optional Steam catalog retrieval contacts Steam directly.
 
@@ -28,3 +28,6 @@ Heroic launches are delegated through its upstream `heroic://launch?appName=...&
 
 ## Constellation refinement (dev.4)
 Steam cards use existing local cover images when Pillow is installed (`python3-pil.imagetk` on Pop!_OS); otherwise procedural space artwork remains. Scans run in a worker thread and merge their results on the UI thread. Search input is debounced. `python3 build_preview.py` packages a runnable Linux-host `.pyz` and SHA-256 checksum. CI attaches these to successful runs. The archive requires Python 3 with Tk; optional Pillow improves cover art. Neither a standalone native executable nor a Voramnia release is claimed.
+
+## Appearance controls (dev.5)
+Settings persist card art height (88/116/172/220 px), preferred columns (auto or 1–4, clamped to available space), page size (12/24/48), cached cover art, card quick actions and ambient motion. Reset restores defaults without changing the library. `assets/moros.svg` is a scalable 512-unit desktop icon master for future native shell registration; it is not a Voramnia desktop installation or an assertion of Voramnia's existing icon size. The current Tk layout uses pixel-based canvas dimensions.
