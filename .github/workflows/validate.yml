@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb xauth
+      - run: sudo apt-get update && sudo apt-get install -y python3-tk python3-pil.imagetk xvfb xauth
       - run: python3 -m unittest -v
       - run: |
           cc -std=c11 -ffreestanding -fno-builtin -Wall -Wextra -Werror -c native/moros_native.c -o /tmp/moros_native.o
@@ -42,3 +42,19 @@ jobs:
               root.update()
               root.destroy()
           PY
+
+      - run: python3 build_preview.py
+      - run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile
+          p=next(Path('dist').glob('*.pyz'))
+          with zipfile.ZipFile(p) as z:
+              assert z.testzip() is None
+              assert '__main__.py' in z.namelist()
+              assert 'moros_art.py' in z.namelist()
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moros-linux-preview
+          path: dist/*

@@ -5,7 +5,8 @@ from pathlib import Path
 import math, random, time, os, threading, queue, hashlib
 from tkinter import ttk
 from moros_accounts import fetch_steam_catalog
-from moros_core import Library, SOURCES, FORMATS, VERSION, source_roots, launch
+from moros_core import Library, SOURCES, FORMATS, VERSION, source_roots, launch, discover_games, archive_games
+from moros_art import cover_photo
 
 BG="#080b17"; PANEL="#101629"; CARD="#171f36"; TEXT="#eef2ff"; MUTED="#9caac9"; ACC="#9c8cff"; CYAN="#80d9e9"
 FONT="DejaVu Sans"
@@ -32,7 +33,7 @@ def label(parent,text,size=11,color=TEXT,**kw):
 
 class Moros:
     def __init__(self,root,library):
-        self.root=root; self.lib=library; self.page="Home";self.filter="All";self.detail_id=None;self.jobs=[];self.reduce=library.preferences["reduce_motion"];self.page_index=0;self.page_size=24;self.source_filter=tk.StringVar(value="All sources");self.syncing=False;self.sync_results=queue.Queue()
+        self.root=root; self.lib=library; self.page="Home";self.filter="All";self.detail_id=None;self.jobs=[];self.reduce=library.preferences["reduce_motion"];self.page_index=0;self.page_size=24;self.source_filter=tk.StringVar(value="All sources");self.syncing=False;self.sync_results=queue.Queue();self.scan_results=queue.Queue();self.scanning=False;self.search_timer=None
         root.title("Moros • Omnivareth");root.geometry("1120x740");root.minsize(800,570);root.configure(bg=BG)
         root.grid_columnconfigure(1,weight=1);root.grid_rowconfigure(0,weight=1)
         self.nav=tk.Frame(root,bg=PANEL,width=208);self.nav.grid(row=0,column=0,sticky="ns");self.nav.grid_propagate(False)
@@ -61,7 +62,7 @@ class Moros:
         root.bind("<Button-4>",lambda e:self.canvas.yview_scroll(-3,"units"));root.bind("<Button-5>",lambda e:self.canvas.yview_scroll(3,"units"))
         self.status=tk.StringVar(value="Ready • Your library stays on this device.")
         label(main,"",9,MUTED,textvariable=self.status,anchor="w").grid(row=3,column=0,sticky="ew",padx=24,pady=8)
-        self.tick=0;self.render();self.animate();self.root.after(150,self.poll_sync)
+        self.tick=0;self.render();self.animate();self.root.after(150,self.poll_sync);self.root.after(150,self.poll_scan)
     def paint_hero(self):
         c=self.hero;w=c.winfo_width();h=142;c.delete("all")
         for y in range(0,h,4):
@@ -84,9 +85,14 @@ class Moros:
         self.root.after(180,self.animate)
     def navigate(self,page):
         self.page=page;self.filter="All";self.page_index=0;self.source_filter.set("All sources");self.query.set("");self.detail_id=None
+        if self.search_timer is not None:self.root.after_cancel(self.search_timer);self.search_timer=None
         self.canvas.yview_moveto(0);self.paint_hero();self.render()
     def search_changed(self):
         self.page_index=0
+        if self.search_timer is not None:self.root.after_cancel(self.search_timer)
+        if self.page in ("Library","Home","Emulation"):self.search_timer=self.root.after(100,self.run_search)
+    def run_search(self):
+        self.search_timer=None
         if self.page in ("Library","Home","Emulation"):self.render()
     def change_page(self,delta):
         self.page_index=max(0,self.page_index+delta);self.render();self.canvas.yview_moveto(0)
@@ -116,13 +122,34 @@ class Moros:
         if errors:messagebox.showwarning("Some imports failed","\n".join(errors))
         self.navigate("Library")
     def import_archive_folder(self):
+        if self.scanning:return
         folder=filedialog.askdirectory(title="Choose a folder containing console or mobile packages")
-        if not folder:return
-        try:
-            count=self.lib.import_archive_folder(folder)
-            self.notice(f"Archive scan: {count} package records found.")
-            self.render()
-        except (OSError,ValueError) as e:messagebox.showerror("Archive import failed",str(e))
+        if folder:self.start_scan("Archive",lambda:archive_games(folder))
+    def start_scan(self,source,work):
+        if self.scanning:return
+        self.scanning=True
+        self.notice(source+": scanning local files…")
+        def worker():
+            try:self.scan_results.put((source,True,work()))
+            except (OSError,ValueError,RuntimeError) as e:self.scan_results.put((source,False,str(e)))
+            except Exception:self.scan_results.put((source,False,"Discovery failed."))
+        threading.Thread(target=worker,daemon=True).start()
+    def poll_scan(self):
+        try:source,ok,result=self.scan_results.get_nowait()
+        except queue.Empty:pass
+        else:
+            self.scanning=False
+            if ok:
+                try:
+                    for game in result:self.lib.upsert(game)
+                    self.lib.save()
+                    self.notice(f"{source}: {len(result)} local records discovered.")
+                    self.render()
+                except (OSError,ValueError) as e:messagebox.showerror("Save failed",str(e))
+            else:
+                self.notice(source+": scan failed.")
+                messagebox.showerror("Scan failed",result)
+        self.root.after(150,self.poll_scan)
     def sync_steam(self):
         if self.syncing:return
         steamid=simpledialog.askstring("Steam catalog","SteamID64 (17 digits):",parent=self.root)
@@ -152,15 +179,13 @@ class Moros:
             self.render()
         self.root.after(150,self.poll_sync)
     def scan(self,source,custom=False):
+        if self.scanning:return
         roots=source_roots(source)
         if custom:
             folder=filedialog.askdirectory(title=f"Choose {source} data folder")
             if not folder:return
             roots=[Path(folder)]
-        try:
-            count=self.lib.scan(source,roots);self.notice(f"{source}: {count} local game records discovered.")
-            self.render()
-        except (OSError,ValueError) as e:messagebox.showerror("Scan failed",str(e))
+        self.start_scan(source,lambda:discover_games(source,roots))
     def heading(self,text,sub=""):
         label(self.body,text,16).pack(anchor="w",pady=(14,4))
         if sub:label(self.body,sub,10,MUTED,wraplength=620,justify="left").pack(anchor="w",pady=(0,10))
@@ -198,7 +223,7 @@ class Moros:
             choices.pack(side="left");choices.bind("<<ComboboxSelected>>",lambda e:self.search_changed())
             if self.source_filter.get()!="All sources":games=[g for g in games if g.source==self.source_filter.get()]
             for name in ("All","Installed","Owned / remote","Favorites"):
-                Pill(filters,name,lambda n=name:self.set_filter(n),136,self.filter==name,BG).pack(side="left",padx=(0,8))
+                Pill(filters,name,lambda n=name:self.set_filter(n),116,self.filter==name,BG).pack(side="left",padx=(0,8))
             if self.filter=="Installed":games=[g for g in games if g.installed]
             if self.filter=="Owned / remote":games=[g for g in games if not g.installed]
             if self.filter=="Favorites":games=[g for g in games if g.favorite]
@@ -237,12 +262,14 @@ class Moros:
                 cx=w-64;cy=49;r=33+seed%12
                 c.create_oval(cx-r,cy-r,cx+r,cy+r,fill=mid,outline=light,width=1)
                 c.create_arc(cx-r-17,cy-14,cx+r+17,cy+14,start=170,extent=200,outline=light,style="arc",width=2)
-                c.create_text(14,18,text=game.source.upper(),fill=light,font=(FONT,8,"bold"),anchor="w")
+                c.photo=cover_photo(game,max(1,w-8),70)
+                if c.photo:c.create_image(4,3,image=c.photo,anchor="nw")
+                else:c.create_text(14,18,text=game.source.upper(),fill=light,font=(FONT,8,"bold"),anchor="w")
                 title=game.custom_title or game.title
                 c.create_rectangle(3,73,max(3,w-3),112,fill=dark,outline="")
                 c.create_text(14,91,text=title[:34]+("…" if len(title)>34 else ""),fill=TEXT,font=(FONT,12,"bold"),anchor="w")
             art.bind("<Configure>",draw);art.bind("<Button-1>",lambda e,gid=g.id:self.select(gid));art.bind("<Return>",lambda e,gid=g.id:self.select(gid))
-            label(tile,g.platform+"  •  "+("Local record" if g.installed else "Not installed"),9,MUTED).pack(anchor="w",pady=6)
+            label(tile,g.source+"  /  "+g.platform+"  •  "+("Local record" if g.installed else "Not installed"),9,MUTED).pack(anchor="w",pady=6)
             actions=tk.Frame(tile,bg=PANEL);actions.pack(fill="x")
             if g.launch_kind and g.installed:Pill(actions,"Play",lambda game=g:self.play(game),84,True).pack(side="left",padx=(0,5))
             Pill(actions,"Details",lambda gid=g.id:self.select(gid),92).pack(side="left",padx=(0,5))
@@ -275,12 +302,12 @@ class Moros:
             p=launch(g);self.jobs.append((g.title,p));g.played=time.time();self.lib.save();self.notice("Launch requested: "+g.title);self.render()
         except (OSError,RuntimeError) as e:messagebox.showerror("Launch unavailable",str(e))
     def accounts(self):
-        self.heading("Source docking","Steam owned-game sync and local Steam/Heroic discovery. Steam API keys are never stored; other services use local imports.")
+        self.heading("Source docking","Steam catalog sync; Steam, Heroic and GOG local discovery; Rockstar offline catalog import. No stored account credentials.")
         for source in SOURCES[:-1]:
             f=tk.Frame(self.body,bg=PANEL,padx=15,pady=12);f.pack(fill="x",pady=5)
             label(f,source,15).pack(anchor="w")
             n=sum(g.source==source for g in self.lib.games.values())
-            label(f,f"{n} library records  •  "+("Local import supported" if source in ("Steam","Heroic") else "Manual import only"),10,MUTED).pack(anchor="w",pady=5)
+            label(f,f"{n} library records  •  "+("Local discovery supported" if source in ("Steam","Heroic","GOG Galaxy") else "Offline import only"),10,MUTED).pack(anchor="w",pady=5)
             row=tk.Frame(f,bg=PANEL);row.pack(anchor="w")
             if source in ("Steam","Heroic"):
                 Pill(row,"Scan local data",lambda s=source:self.scan(s),146,True).pack(side="left",padx=(0,8))

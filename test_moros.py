@@ -77,4 +77,19 @@ class ConstellationTests(unittest.TestCase):
             p=Path(tmp);f=p/"game.apk";f.touch()
             l=Library(p/"db.json");g=l.import_file(f);l.save();f.unlink()
             self.assertEqual(l.refresh_presence(),1);self.assertFalse(g.installed)
+class PackagingTests(unittest.TestCase):
+    def test_steam_art_lookup(self):
+        from moros_art import steam_cover
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp);c=p/"appcache"/"librarycache";c.mkdir(parents=True)
+            cover=c/"42_library_hero.jpg";cover.touch()
+            self.assertEqual(steam_cover("42",[p]),cover)
+            self.assertIsNone(steam_cover("../42",[p]))
+    def test_pure_discovery(self):
+        from moros_core import archive_games
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp);(p/"game.wbfs").touch();(p/"other.txt").touch()
+            rows=archive_games(p)
+            self.assertEqual(len(rows),1);self.assertEqual(rows[0].platform,"Wii")
+            self.assertEqual(set(x.name for x in p.iterdir()),{"game.wbfs","other.txt"})
 if __name__=="__main__":unittest.main()

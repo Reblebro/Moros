@@ -4,7 +4,7 @@ from pathlib import Path
 import json, os, re, shutil, subprocess, tempfile, time, hashlib, csv
 from urllib.parse import urlencode
 
-VERSION = "0.1.0-dev.3"
+VERSION = "0.1.0-dev.4"
 SOURCES = ("Steam", "Heroic", "GOG Galaxy", "Rockstar", "Local")
 FORMATS = {".apk":"Android", ".xapk":"Android", ".ipa":"iOS", ".wbfs":"Wii", ".rvz":"GameCube / Wii", ".gcm":"GameCube", ".iso":"Disc image", ".nes":"NES", ".sfc":"SNES", ".gba":"Game Boy Advance", ".n64":"Nintendo 64", ".nds":"Nintendo DS", ".chd":"Disc image", ".cue":"Disc image"}
 @dataclass
@@ -67,10 +67,7 @@ class Library:
         self.upsert(g)
         return g
     def scan(self, source, locations):
-        if source == "Steam": results = steam_games(locations)
-        elif source == "Heroic": results = heroic_games(locations)
-        elif source == "GOG Galaxy": results = gog_games(locations)
-        else: raise ValueError("This source has no automatic importer yet.")
+        results = discover_games(source, locations)
         for game in results: self.upsert(game)
         self.save()
         return len(results)
@@ -110,23 +107,37 @@ class Library:
         if changed:self.save()
         return changed
     def import_archive_folder(self, directory):
-        count = 0
-        root = Path(directory).resolve(strict=True)
-        for folder, dirs, files in os.walk(root, followlinks=False):
-            dirs[:] = [d for d in dirs if not (Path(folder)/d).is_symlink()]
-            for name in files:
-                p = Path(folder)/name
-                if p.suffix.lower() in FORMATS and not p.is_symlink():
-                    try:
-                        self.import_file(p)
-                        count += 1
-                    except (OSError, ValueError):
-                        continue
+        records=archive_games(directory)
+        for game in records:self.upsert(game)
         self.save()
-        return count
+        return len(records)
     def remove(self, game_id):
         self.games.pop(game_id, None)
         self.save()
+
+def archive_games(directory):
+    root=Path(directory).resolve(strict=True)
+    if not root.is_dir():raise ValueError("Choose a directory.")
+    records={}
+    for folder,dirs,files in os.walk(root,followlinks=False):
+        dirs[:]=[d for d in dirs if not (Path(folder)/d).is_symlink()]
+        for name in files:
+            p=Path(folder)/name
+            platform=FORMATS.get(p.suffix.lower())
+            if not platform or p.is_symlink():continue
+            try:
+                if not p.is_file():continue
+                p=p.resolve(strict=True)
+                g=Game(local_id(p),p.stem,"Local",platform,str(p),True)
+                records[g.id]=g
+            except (OSError,ValueError):continue
+    return list(records.values())
+
+def discover_games(source,locations):
+    if source=="Steam":return steam_games(locations)
+    if source=="Heroic":return heroic_games(locations)
+    if source=="GOG Galaxy":return gog_games(locations)
+    raise ValueError("This source has no automatic importer yet.")
 
 # Steam ACF and libraryfolders are Valve KeyValues, not JSON.
 def vdf(text):

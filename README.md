@@ -1,8 +1,8 @@
 # MOROS | Constellation
 
-**0.1.0-dev.3** — independent implementation, no Orbit code reused.
+**0.1.0-dev.4** — independent implementation, no Orbit code reused.
 
-Moros is the future built-in game hub for Voramnia. This checkpoint is a real Linux host preview, not a native Voramnia build. It uses Python 3 and Tk; no browser wrapper, external service, or credential collection.
+Moros is the future built-in game hub for Voramnia. This checkpoint is a real Linux host preview, not a native Voramnia build. It uses Python 3 and Tk; no browser wrapper or stored credentials. Optional Steam catalog retrieval contacts Steam directly.
 
 Run from this repository: `python3 moros.py`. On Debian/Ubuntu/Pop!_OS the system Python Tk package is `python3-tk`. Run core tests with `python3 -m unittest -v`.
 
@@ -11,7 +11,7 @@ Run from this repository: `python3 moros.py`. On Debian/Ubuntu/Pop!_OS the syste
 - Persisted local library; duplicate-safe file imports; Steam ACF discovery and additional library folders; Heroic installed-manifest discovery.
 - Steam launch requests via installed Steam client; manually imported native executable launch on explicit selection.
 - Wii and other disc/ROM, APK/XAPK and IPA catalog entries; imports do not install, execute or emulate those packages.
-- Manual GOG Galaxy and Rockstar file imports. Steam owned-game catalog sync is opt-in via SteamID64 and a Steam Web API key, using the official GetOwnedGames endpoint. Keys are not persisted; access depends on Steam visibility and permissions. Sync is additive and does not remove games. No OAuth sign-in, store downloads, or Heroic launch integration yet. No fake connection status.
+- Manual GOG Galaxy and Rockstar file imports. Steam owned-game catalog sync is opt-in via SteamID64 and a Steam Web API key, using the official GetOwnedGames endpoint. Keys are not persisted; access depends on Steam visibility and permissions. Sync is additive and does not remove games. No OAuth sign-in or store downloads yet; known Heroic runners use delegated launches. No fake connection status.
 - Activity page reports spawned launch process status, not actual game playtime or store download progress.
 
 ## Voramnia port contract
@@ -25,3 +25,6 @@ Second Light adds recursive archive discovery (no execution), an owned/remote fi
 
 ## Constellation
 Heroic launches are delegated through its upstream `heroic://launch?appName=...&runner=...` protocol for known runner manifests. GOG metadata discovery reads `goggame-<id>.info` within a user-selected directory. GOG and Rockstar accept a user-provided CSV with `title` and optional `id` columns; this is an offline catalog, not account authentication. Library cards are paginated in groups of 24 (no game-count cap), with source filtering, deterministic space artwork, favorites, custom display names, and persisted reduced-motion settings. Native C module in `native/` is a freestanding building block, not yet integrated with a Voramnia kernel or GUI. Actual third-party launches require the installed client and owner verification.
+
+## Constellation refinement (dev.4)
+Steam cards use existing local cover images when Pillow is installed (`python3-pil.imagetk` on Pop!_OS); otherwise procedural space artwork remains. Scans run in a worker thread and merge their results on the UI thread. Search input is debounced. `python3 build_preview.py` packages a runnable Linux-host `.pyz` and SHA-256 checksum. CI attaches these to successful runs. The archive requires Python 3 with Tk; optional Pillow improves cover art. Neither a standalone native executable nor a Voramnia release is claimed.
