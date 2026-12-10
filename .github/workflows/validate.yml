@@ -58,3 +58,9 @@ jobs:
         with:
           name: moros-linux-preview
           path: dist/*
+
+      - run: xvfb-run -a -s "-screen 0 1280x900x24" python3 capture_preview.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moros-preview-screenshots
+          path: screenshots/
