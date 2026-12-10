@@ -1,8 +1,9 @@
 """Moros desktop preview. Native Voramnia frontend will replace this host adapter."""
 import tkinter as tk
-from tkinter import filedialog, messagebox
+from tkinter import filedialog, messagebox, simpledialog
 from pathlib import Path
-import math, random, time, os
+import math, random, time, os, threading, queue
+from moros_accounts import fetch_steam_catalog
 from moros_core import Library, SOURCES, FORMATS, VERSION, source_roots, launch
 
 BG="#080b17"; PANEL="#101629"; CARD="#171f36"; TEXT="#eef2ff"; MUTED="#9caac9"; ACC="#9c8cff"; CYAN="#80d9e9"
@@ -30,7 +31,7 @@ def label(parent,text,size=11,color=TEXT,**kw):
 
 class Moros:
     def __init__(self,root,library):
-        self.root=root; self.lib=library; self.page="Home";self.filter="All";self.detail_id=None;self.jobs=[];self.reduce=False
+        self.root=root; self.lib=library; self.page="Home";self.filter="All";self.detail_id=None;self.jobs=[];self.reduce=False;self.syncing=False;self.sync_results=queue.Queue()
         root.title("Moros • Omnivareth");root.geometry("1120x740");root.minsize(800,570);root.configure(bg=BG)
         root.grid_columnconfigure(1,weight=1);root.grid_rowconfigure(0,weight=1)
         self.nav=tk.Frame(root,bg=PANEL,width=208);self.nav.grid(row=0,column=0,sticky="ns");self.nav.grid_propagate(False)
@@ -58,7 +59,7 @@ class Moros:
         root.bind("<Button-4>",lambda e:self.canvas.yview_scroll(-3,"units"));root.bind("<Button-5>",lambda e:self.canvas.yview_scroll(3,"units"))
         self.status=tk.StringVar(value="Ready • Your library stays on this device.")
         label(main,"",9,MUTED,textvariable=self.status,anchor="w").grid(row=3,column=0,sticky="ew",padx=24,pady=8)
-        self.tick=0;self.render();self.animate()
+        self.tick=0;self.render();self.animate();self.root.after(150,self.poll_sync)
     def paint_hero(self):
         c=self.hero;w=c.winfo_width();h=142;c.delete("all")
         for y in range(0,h,4):
@@ -95,6 +96,42 @@ class Moros:
         self.notice(f"Imported {count} file(s)."+(f" {len(errors)} failed." if errors else ""))
         if errors:messagebox.showwarning("Some imports failed","\n".join(errors))
         self.navigate("Library")
+    def import_archive_folder(self):
+        folder=filedialog.askdirectory(title="Choose a folder containing console or mobile packages")
+        if not folder:return
+        try:
+            count=self.lib.import_archive_folder(folder)
+            self.notice(f"Archive scan: {count} package records found.")
+            self.render()
+        except (OSError,ValueError) as e:messagebox.showerror("Archive import failed",str(e))
+    def sync_steam(self):
+        if self.syncing:return
+        steamid=simpledialog.askstring("Steam catalog","SteamID64 (17 digits):",parent=self.root)
+        if not steamid:return
+        key=simpledialog.askstring("Steam catalog","Steam Web API key (sent only to Steam; never saved):",parent=self.root,show="*")
+        if not key:return
+        self.syncing=True;self.notice("Requesting owned games from Steam…")
+        def worker():
+            try:self.sync_results.put((True,fetch_steam_catalog(steamid.strip(),key.strip())))
+            except (RuntimeError,ValueError) as e:self.sync_results.put((False,str(e)))
+            except Exception:self.sync_results.put((False,"Steam catalog request could not be completed."))
+        threading.Thread(target=worker,daemon=True).start()
+        self.render()
+    def poll_sync(self):
+        try:ok,result=self.sync_results.get_nowait()
+        except queue.Empty:pass
+        else:
+            self.syncing=False
+            if ok:
+                try:
+                    self.lib.merge_steam_catalog(result)
+                    self.notice(f"Steam catalog: {len(result)} owned game records received.")
+                except (OSError,ValueError) as e:messagebox.showerror("Save failed",str(e))
+            else:
+                self.notice("Steam catalog sync failed.")
+                messagebox.showerror("Steam catalog",result)
+            self.render()
+        self.root.after(150,self.poll_sync)
     def scan(self,source,custom=False):
         roots=source_roots(source)
         if custom:
@@ -127,6 +164,7 @@ class Moros:
         games=list(self.lib.games.values())
         if self.page=="Emulation":
             self.heading("Emulation archive","Import Wii, Android, iOS and other packages now. Emulators are not installed or bundled.")
+            Pill(self.body,"Scan archive folder",self.import_archive_folder,180,True,BG).pack(anchor="w",pady=8)
             games=[g for g in games if g.platform in FORMATS.values()]
         elif self.page=="Home":
             self.heading(f"{len(games)} games in your orbit",f"{sum(g.installed for g in games)} local records  •  {sum(g.favorite for g in games)} favorites")
@@ -134,9 +172,10 @@ class Moros:
             games.sort(key=lambda g:(-g.played,g.title.casefold()))
         else:
             filters=tk.Frame(self.body,bg=BG);filters.pack(fill="x",pady=7)
-            for name in ("All","Installed","Favorites"):
-                Pill(filters,name,lambda n=name:self.set_filter(n),110,self.filter==name,BG).pack(side="left",padx=(0,8))
+            for name in ("All","Installed","Owned / remote","Favorites"):
+                Pill(filters,name,lambda n=name:self.set_filter(n),136,self.filter==name,BG).pack(side="left",padx=(0,8))
             if self.filter=="Installed":games=[g for g in games if g.installed]
+            if self.filter=="Owned / remote":games=[g for g in games if not g.installed]
             if self.filter=="Favorites":games=[g for g in games if g.favorite]
             games.sort(key=lambda g:g.title.casefold())
         q=self.query.get().strip().casefold()
@@ -182,7 +221,7 @@ class Moros:
             p=launch(g);self.jobs.append((g.title,p));g.played=time.time();self.lib.save();self.notice("Launch requested: "+g.title);self.render()
         except (OSError,RuntimeError) as e:messagebox.showerror("Launch unavailable",str(e))
     def accounts(self):
-        self.heading("Source docking","Local discovery is available for Steam and Heroic. No account credentials are collected.")
+        self.heading("Source docking","Steam owned-game sync and local Steam/Heroic discovery. Steam API keys are never stored; other services use local imports.")
         for source in SOURCES[:-1]:
             f=tk.Frame(self.body,bg=PANEL,padx=15,pady=12);f.pack(fill="x",pady=5)
             label(f,source,15).pack(anchor="w")
@@ -191,7 +230,8 @@ class Moros:
             row=tk.Frame(f,bg=PANEL);row.pack(anchor="w")
             if source in ("Steam","Heroic"):
                 Pill(row,"Scan local data",lambda s=source:self.scan(s),146,True).pack(side="left",padx=(0,8))
-                Pill(row,"Choose folder",lambda s=source:self.scan(s,True),140).pack(side="left")
+                Pill(row,"Choose folder",lambda s=source:self.scan(s,True),140).pack(side="left",padx=(0,8))
+                if source=="Steam":Pill(row,"Syncing…" if self.syncing else "Sync owned games",self.sync_steam,166).pack(side="left")
             else:Pill(row,"Import files",lambda s=source:self.import_files(s),140).pack(side="left")
 def main():
     data=Path(os.environ.get("XDG_DATA_HOME",Path.home()/".local/share"))/"moros"/"library.json"

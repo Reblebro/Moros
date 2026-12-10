@@ -3,7 +3,7 @@ from dataclasses import dataclass, asdict
 from pathlib import Path
 import json, os, re, shutil, subprocess, tempfile, time, hashlib
 
-VERSION = "0.1.0-dev.1"
+VERSION = "0.1.0-dev.2"
 SOURCES = ("Steam", "Heroic", "GOG Galaxy", "Rockstar", "Local")
 FORMATS = {".apk":"Android", ".xapk":"Android", ".ipa":"iOS", ".wbfs":"Wii", ".rvz":"GameCube / Wii", ".gcm":"GameCube", ".iso":"Disc image", ".nes":"NES", ".sfc":"SNES", ".gba":"Game Boy Advance", ".n64":"Nintendo 64", ".nds":"Nintendo DS", ".chd":"Disc image", ".cue":"Disc image"}
 @dataclass
@@ -67,6 +67,31 @@ class Library:
         for game in results: self.upsert(game)
         self.save()
         return len(results)
+    def merge_steam_catalog(self, records):
+        # Additive sync: never erase local installs or records from other accounts.
+        for game in records:
+            if game.source != "Steam" or game.launch_kind != "steam":
+                raise ValueError("Invalid Steam catalog record")
+            old = self.games.get(game.id)
+            if old:
+                game.path, game.installed = old.path, old.installed
+            self.upsert(game)
+        self.save()
+    def import_archive_folder(self, directory):
+        count = 0
+        root = Path(directory).resolve(strict=True)
+        for folder, dirs, files in os.walk(root, followlinks=False):
+            dirs[:] = [d for d in dirs if not (Path(folder)/d).is_symlink()]
+            for name in files:
+                p = Path(folder)/name
+                if p.suffix.lower() in FORMATS and not p.is_symlink():
+                    try:
+                        self.import_file(p)
+                        count += 1
+                    except (OSError, ValueError):
+                        continue
+        self.save()
+        return count
     def remove(self, game_id):
         self.games.pop(game_id, None)
         self.save()
@@ -126,7 +151,7 @@ def steam_games(roots):
 def heroic_games(roots):
     games = {}
     for root in map(Path, roots):
-        for manifest in (root/"legendaryConfig"/"legendary"/"installed.json", root/"gog_store"/"installed.json", root/"nile_config"/"installed.json", root/"installed.json"):
+        for manifest in (root/"legendaryConfig"/"legendary"/"installed.json", root/"gog_store"/"installed.json", root/"nile_config"/"installed.json", root/"installed.json", root.parent/"legendary"/"installed.json"):
             try:
                 raw = json.loads(manifest.read_text(encoding="utf-8"))
                 if isinstance(raw, dict): raw = raw.get("installed", raw.get("games", raw))

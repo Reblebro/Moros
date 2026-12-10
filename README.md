@@ -1,6 +1,6 @@
-# MOROS | First Light
+# MOROS | Second Light
 
-**0.1.0-dev.1** — independent implementation, no Orbit code reused.
+**0.1.0-dev.2** — independent implementation, no Orbit code reused.
 
 Moros is the future built-in game hub for Voramnia. This checkpoint is a real Linux host preview, not a native Voramnia build. It uses Python 3 and Tk; no browser wrapper, external service, or credential collection.
 
@@ -11,12 +11,14 @@ Run from this repository: `python3 moros.py`. On Debian/Ubuntu/Pop!_OS the syste
 - Persisted local library; duplicate-safe file imports; Steam ACF discovery and additional library folders; Heroic installed-manifest discovery.
 - Steam launch requests via installed Steam client; manually imported native executable launch on explicit selection.
 - Wii and other disc/ROM, APK/XAPK and IPA catalog entries; imports do not install, execute or emulate those packages.
-- Manual GOG Galaxy and Rockstar file imports. No online account authentication, owned-but-not-installed catalog sync, store downloads, or Heroic launch integration yet. No fake connection status.
+- Manual GOG Galaxy and Rockstar file imports. Steam owned-game catalog sync is opt-in via SteamID64 and a Steam Web API key, using the official GetOwnedGames endpoint. Keys are not persisted; access depends on Steam visibility and permissions. Sync is additive and does not remove games. No OAuth sign-in, store downloads, or Heroic launch integration yet. No fake connection status.
 - Activity page reports spawned launch process status, not actual game playtime or store download progress.
 
 ## Voramnia port contract
 The library data model and semantics are independent of the UI. The current host adapters depend on Python, Tk, Linux paths, and processes. Replace these with native Voramnia implementations of persistent storage, file selection and discovery, rendering and input, process launch, and eventually secure account authorization and network services. A future native port must preserve stable source IDs and library schema or supply migration. No Voramnia kernel changes are made by this checkpoint.
 
-No credentials, personal games, or demo fixtures are included in the runtime library. Removing a record never deletes game files. Do not execute unknown imported binaries.
+No stored credentials, personal games, or demo fixtures are included in the runtime library. Removing a record never deletes game files. Do not execute unknown imported binaries.
 
 Validation: unit tests are supplied; execution on Voramnia and physical hardware is not claimed.
+
+Second Light adds recursive archive discovery (no execution), an owned/remote filter, standalone Legendary manifest discovery, asynchronous Steam catalog retrieval, and offline catalog parsing tests. Steam API documentation: https://partner.steamgames.com/doc/webapi/IPlayerService . Heroic layout: https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/wiki/Troubleshooting .
