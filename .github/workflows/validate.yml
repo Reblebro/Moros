@@ -1,0 +1,40 @@
+name: Validate Moros
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb xauth
+      - run: python3 -m unittest -v
+      - run: |
+          xvfb-run -a python3 - <<'PY'
+          import tempfile
+          from pathlib import Path
+          import tkinter as tk
+          from moros_core import Library
+          from moros import Moros
+          with tempfile.TemporaryDirectory() as d:
+              path = Path(d)
+              game = path / 'test.wbfs'
+              game.write_bytes(b'fixture')
+              lib = Library(path / 'library.json')
+              g = lib.import_file(game)
+              lib.save()
+              root = tk.Tk()
+              app = Moros(root, lib)
+              root.update()
+              for page in ('Home', 'Library', 'Accounts', 'Emulation', 'Downloads', 'Settings'):
+                  app.navigate(page)
+                  root.update()
+              app.navigate('Library')
+              app.select(g.id)
+              root.update()
+              app.favorite(g)
+              assert g.favorite
+              app.query.set('no matching title')
+              root.update()
+              root.destroy()
+          PY
