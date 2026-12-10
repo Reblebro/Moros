@@ -1,9 +1,10 @@
 """Moros portable library domain and Linux preview adapters."""
 from dataclasses import dataclass, asdict
 from pathlib import Path
-import json, os, re, shutil, subprocess, tempfile, time, hashlib
+import json, os, re, shutil, subprocess, tempfile, time, hashlib, csv
+from urllib.parse import urlencode
 
-VERSION = "0.1.0-dev.2"
+VERSION = "0.1.0-dev.3"
 SOURCES = ("Steam", "Heroic", "GOG Galaxy", "Rockstar", "Local")
 FORMATS = {".apk":"Android", ".xapk":"Android", ".ipa":"iOS", ".wbfs":"Wii", ".rvz":"GameCube / Wii", ".gcm":"GameCube", ".iso":"Disc image", ".nes":"NES", ".sfc":"SNES", ".gba":"Game Boy Advance", ".n64":"Nintendo 64", ".nds":"Nintendo DS", ".chd":"Disc image", ".cue":"Disc image"}
 @dataclass
@@ -18,6 +19,8 @@ class Game:
     played: float = 0
     launch_kind: str = ""
     external_id: str = ""
+    runner: str = ""
+    custom_title: str = ""
 
 def local_id(path):
     return "local:" + hashlib.sha256(str(path.resolve()).encode()).hexdigest()[:24]
@@ -26,17 +29,19 @@ class Library:
     def __init__(self, path):
         self.path = Path(path)
         self.games = {}
+        self.preferences = {"reduce_motion": False}
         if self.path.exists():
             data = json.loads(self.path.read_text(encoding="utf-8"))
             if data.get("schema") != 1:
                 raise ValueError("Unsupported library schema")
             self.games = {g["id"]: Game(**g) for g in data["games"]}
+            self.preferences.update({k:v for k,v in data.get("preferences",{}).items() if k=="reduce_motion" and isinstance(v,bool)})
     def save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         fd, tmp = tempfile.mkstemp(prefix=".moros-", dir=self.path.parent)
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump({"schema":1, "games":[asdict(g) for g in self.games.values()]}, f, indent=2)
+                json.dump({"schema":1, "preferences":self.preferences, "games":[asdict(g) for g in self.games.values()]}, f, indent=2)
                 f.flush()
                 os.fsync(f.fileno())
             os.replace(tmp, self.path)
@@ -46,6 +51,7 @@ class Library:
         old = self.games.get(game.id)
         if old:
             game.favorite, game.played = old.favorite, old.played
+            game.custom_title = old.custom_title
         self.games[game.id] = game
     def import_file(self, filename, source="Local"):
         path = Path(filename).expanduser().resolve(strict=True)
@@ -63,6 +69,7 @@ class Library:
     def scan(self, source, locations):
         if source == "Steam": results = steam_games(locations)
         elif source == "Heroic": results = heroic_games(locations)
+        elif source == "GOG Galaxy": results = gog_games(locations)
         else: raise ValueError("This source has no automatic importer yet.")
         for game in results: self.upsert(game)
         self.save()
@@ -77,6 +84,31 @@ class Library:
                 game.path, game.installed = old.path, old.installed
             self.upsert(game)
         self.save()
+    def import_catalog_csv(self, filename, source):
+        # Explicit user export, never an implicit account connection.
+        if source not in SOURCES: raise ValueError("Unknown source.")
+        records = []
+        with open(filename, encoding="utf-8-sig", newline="") as f:
+            reader = csv.DictReader(f)
+            if not reader.fieldnames or "title" not in reader.fieldnames:
+                raise ValueError("CSV must contain a title column; id is optional.")
+            for row in reader:
+                title = (row.get("title") or "").strip()
+                ident = (row.get("id") or title).strip()
+                if not title or not ident: continue
+                gid = "catalog:"+source+":"+hashlib.sha256(ident.encode()).hexdigest()[:24]
+                records.append(Game(gid,title[:512],source,"PC",external_id=ident[:512]))
+        for g in records:self.upsert(g)
+        self.save()
+        return len(records)
+    def refresh_presence(self):
+        changed = 0
+        for g in self.games.values():
+            if g.path and g.installed and not Path(g.path).exists():
+                g.installed=False
+                changed+=1
+        if changed:self.save()
+        return changed
     def import_archive_folder(self, directory):
         count = 0
         root = Path(directory).resolve(strict=True)
@@ -155,6 +187,7 @@ def heroic_games(roots):
             try:
                 raw = json.loads(manifest.read_text(encoding="utf-8"))
                 if isinstance(raw, dict): raw = raw.get("installed", raw.get("games", raw))
+                if not isinstance(raw,(dict,list)): continue
                 items = raw.items() if isinstance(raw, dict) else enumerate(raw)
                 for key, a in items:
                     if not isinstance(a, dict): continue
@@ -163,9 +196,35 @@ def heroic_games(roots):
                     path = a.get("install_path") or a.get("installPath") or ""
                     if not isinstance(path, str) or not isinstance(title, str): continue
                     gid = "heroic:"+manifest.parent.name+":"+ident
-                    games[gid] = Game(gid, title, "Heroic", "PC", path, bool(path and Path(path).is_dir()), external_id=ident)
+                    runner = {"legendary":"legendary","gog_store":"gog","nile_config":"nile"}.get(manifest.parent.name, "")
+                    games[gid] = Game(gid, title, "Heroic", "PC", path, bool(path and Path(path).is_dir()), launch_kind="heroic" if runner else "", external_id=ident, runner=runner)
             except (OSError, ValueError, TypeError): continue
     return list(games.values())
+
+def gog_games(roots):
+    """Discover GOG's installed-game metadata only inside explicitly chosen roots."""
+    games = {}
+    for root in map(Path,roots):
+        if not root.is_dir():continue
+        for folder, dirs, files in os.walk(root, followlinks=False):
+            dirs[:] = [d for d in dirs if not (Path(folder)/d).is_symlink()]
+            for name in files:
+                if not re.fullmatch(r"goggame-[0-9]+\.info",name):continue
+                file=Path(folder)/name
+                try:
+                    if file.is_symlink() or file.stat().st_size > 1024*1024:continue
+                    data=json.loads(file.read_text(encoding="utf-8-sig"))
+                    ident=str(data.get("gameId","")); title=data.get("name")
+                    if not re.fullmatch(r"[0-9]+",ident) or not isinstance(title,str) or not title.strip():continue
+                    g=Game("gog:"+ident,title,"GOG Galaxy","PC",str(file.parent),True,external_id=ident)
+                    games[g.id]=g
+                except (OSError,ValueError,TypeError,AttributeError):continue
+    return list(games.values())
+
+def heroic_uri(game):
+    if game.runner not in ("legendary","gog","nile") or not re.fullmatch(r"[A-Za-z0-9_.-]{1,160}",game.external_id):
+        raise RuntimeError("Invalid Heroic title identifier.")
+    return "heroic://launch?"+urlencode({"appName":game.external_id,"runner":game.runner})
 
 def source_roots(source):
     home = Path.home()
@@ -176,7 +235,7 @@ def source_roots(source):
     return []
 
 def launch(game):
-    """Only explicit user-selected native executables or validated Steam IDs."""
+    """Dispatch explicit launch requests to native executables or launcher protocols."""
     if game.launch_kind == "steam" and game.external_id.isascii() and game.external_id.isdigit():
         steam = shutil.which("steam")
         if steam:
@@ -187,6 +246,11 @@ def launch(game):
             if check.returncode == 0:
                 return subprocess.Popen([flatpak, "run", "com.valvesoftware.Steam", "-applaunch", game.external_id], start_new_session=True)
         raise RuntimeError("Steam is not installed or detectable.")
+    if game.launch_kind == "heroic":
+        uri=heroic_uri(game)
+        opener=shutil.which("xdg-open")
+        if not opener:raise RuntimeError("No Heroic protocol opener is available.")
+        return subprocess.Popen([opener,uri],start_new_session=True)
     if game.launch_kind == "local":
         p = Path(game.path)
         if not p.is_file() or not os.access(p, os.X_OK): raise RuntimeError("Executable missing or not executable.")

@@ -1,6 +1,6 @@
-# MOROS | Second Light
+# MOROS | Constellation
 
-**0.1.0-dev.2** — independent implementation, no Orbit code reused.
+**0.1.0-dev.3** — independent implementation, no Orbit code reused.
 
 Moros is the future built-in game hub for Voramnia. This checkpoint is a real Linux host preview, not a native Voramnia build. It uses Python 3 and Tk; no browser wrapper, external service, or credential collection.
 
@@ -22,3 +22,6 @@ No stored credentials, personal games, or demo fixtures are included in the runt
 Validation: unit tests are supplied; execution on Voramnia and physical hardware is not claimed.
 
 Second Light adds recursive archive discovery (no execution), an owned/remote filter, standalone Legendary manifest discovery, asynchronous Steam catalog retrieval, and offline catalog parsing tests. Steam API documentation: https://partner.steamgames.com/doc/webapi/IPlayerService . Heroic layout: https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/wiki/Troubleshooting .
+
+## Constellation
+Heroic launches are delegated through its upstream `heroic://launch?appName=...&runner=...` protocol for known runner manifests. GOG metadata discovery reads `goggame-<id>.info` within a user-selected directory. GOG and Rockstar accept a user-provided CSV with `title` and optional `id` columns; this is an offline catalog, not account authentication. Library cards are paginated in groups of 24 (no game-count cap), with source filtering, deterministic space artwork, favorites, custom display names, and persisted reduced-motion settings. Native C module in `native/` is a freestanding building block, not yet integrated with a Voramnia kernel or GUI. Actual third-party launches require the installed client and owner verification.

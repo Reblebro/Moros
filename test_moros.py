@@ -48,4 +48,33 @@ class SecondLightTests(unittest.TestCase):
             self.assertEqual(l.import_archive_folder(p),2)
             self.assertEqual(len(l.games),2)
             self.assertTrue(all(not g.launch_kind for g in l.games.values()))
+class ConstellationTests(unittest.TestCase):
+    def test_heroic_runner(self):
+        from moros_core import heroic_uri
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp);(p/"gog_store").mkdir()
+            (p/"gog_store"/"installed.json").write_text(json.dumps({"123":{"title":"GOG title","install_path":tmp}}))
+            g=heroic_games([p])[0]
+            self.assertEqual(g.runner,"gog")
+            self.assertEqual(heroic_uri(g),"heroic://launch?appName=123&runner=gog")
+            g.external_id="a&runner=nile"
+            with self.assertRaises(RuntimeError):heroic_uri(g)
+    def test_gog_scan(self):
+        from moros_core import gog_games
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp);(p/"goggame-123.info").write_text(json.dumps({"gameId":"123","name":"Test GOG"}))
+            self.assertEqual(gog_games([p])[0].id,"gog:123")
+    def test_csv_and_custom_title(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp);f=p/"games.csv";f.write_text("title,id\nTest,123\n")
+            l=Library(p/"db.json");l.import_catalog_csv(f,"Rockstar")
+            g=next(iter(l.games.values()));g.custom_title="My Game";g.favorite=True;l.preferences["reduce_motion"]=True;l.save()
+            l.import_catalog_csv(f,"Rockstar");l=Library(l.path)
+            self.assertEqual(len(l.games),1);self.assertEqual(l.games[g.id].custom_title,"My Game")
+            self.assertTrue(l.preferences["reduce_motion"]);self.assertTrue(l.games[g.id].favorite);self.assertFalse(l.games[g.id].launch_kind)
+    def test_missing_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp);f=p/"game.apk";f.touch()
+            l=Library(p/"db.json");g=l.import_file(f);l.save();f.unlink()
+            self.assertEqual(l.refresh_presence(),1);self.assertFalse(g.installed)
 if __name__=="__main__":unittest.main()

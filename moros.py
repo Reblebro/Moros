@@ -2,7 +2,8 @@
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog
 from pathlib import Path
-import math, random, time, os, threading, queue
+import math, random, time, os, threading, queue, hashlib
+from tkinter import ttk
 from moros_accounts import fetch_steam_catalog
 from moros_core import Library, SOURCES, FORMATS, VERSION, source_roots, launch
 
@@ -31,7 +32,7 @@ def label(parent,text,size=11,color=TEXT,**kw):
 
 class Moros:
     def __init__(self,root,library):
-        self.root=root; self.lib=library; self.page="Home";self.filter="All";self.detail_id=None;self.jobs=[];self.reduce=False;self.syncing=False;self.sync_results=queue.Queue()
+        self.root=root; self.lib=library; self.page="Home";self.filter="All";self.detail_id=None;self.jobs=[];self.reduce=library.preferences["reduce_motion"];self.page_index=0;self.page_size=24;self.source_filter=tk.StringVar(value="All sources");self.syncing=False;self.sync_results=queue.Queue()
         root.title("Moros • Omnivareth");root.geometry("1120x740");root.minsize(800,570);root.configure(bg=BG)
         root.grid_columnconfigure(1,weight=1);root.grid_rowconfigure(0,weight=1)
         self.nav=tk.Frame(root,bg=PANEL,width=208);self.nav.grid(row=0,column=0,sticky="ns");self.nav.grid_propagate(False)
@@ -48,7 +49,8 @@ class Moros:
         bar=tk.Frame(main,bg=BG);bar.grid(row=1,column=0,sticky="ew",padx=24,pady=(6,12));bar.grid_columnconfigure(0,weight=1)
         self.query=tk.StringVar(); self.entry=tk.Entry(bar,textvariable=self.query,font=(FONT,12),bg=CARD,fg=TEXT,insertbackground=TEXT,relief="flat")
         self.entry.grid(row=0,column=0,sticky="ew",ipady=9,padx=(0,12))
-        self.query.trace_add("write",lambda *_:self.render() if self.page in ("Library","Home","Emulation") else None)
+        self.query.trace_add("write",lambda *_:self.search_changed())
+        root.bind("<Control-f>",lambda e:self.entry.focus_set())
         Pill(bar,"Import files",self.import_files,132,True,BG).grid(row=0,column=1)
         self.canvas=tk.Canvas(main,bg=BG,highlightthickness=0); self.canvas.grid(row=2,column=0,sticky="nsew",padx=(24,6))
         self.scroll=tk.Scrollbar(main,orient="vertical",command=self.canvas.yview);self.scroll.grid(row=2,column=1,sticky="ns")
@@ -78,11 +80,28 @@ class Moros:
         c.create_text(24,112,text={"Home":"Your collection, one orbit.","Library":"Every world in one place.","Accounts":"Dock your game sources.","Emulation":"Your archive beyond platforms.","Downloads":"Local launch activity.","Settings":"Make Moros yours."}[self.page],anchor="w",fill=MUTED,font=(FONT,11))
     def animate(self):
         self.tick+=1
-        if not self.reduce:self.paint_hero()
+        if not self.reduce and self.root.state()=="normal":self.paint_hero()
         self.root.after(180,self.animate)
     def navigate(self,page):
-        self.page=page;self.filter="All";self.query.set("");self.detail_id=None
+        self.page=page;self.filter="All";self.page_index=0;self.source_filter.set("All sources");self.query.set("");self.detail_id=None
         self.canvas.yview_moveto(0);self.paint_hero();self.render()
+    def search_changed(self):
+        self.page_index=0
+        if self.page in ("Library","Home","Emulation"):self.render()
+    def change_page(self,delta):
+        self.page_index=max(0,self.page_index+delta);self.render();self.canvas.yview_moveto(0)
+    def import_catalog(self,source):
+        path=filedialog.askopenfilename(title="Import owned-game CSV (title,id)",filetypes=[("CSV catalog","*.csv")])
+        if not path:return
+        try:
+            n=self.lib.import_catalog_csv(path,source)
+            self.notice(f"{source}: {n} catalog records imported (not account authentication).")
+            self.render()
+        except (OSError,ValueError) as e:messagebox.showerror("Catalog import failed",str(e))
+    def refresh_presence(self):
+        n=self.lib.refresh_presence()
+        self.notice(f"{n} unavailable local paths marked not installed.")
+        self.render()
     def notice(self,txt): self.status.set(txt)
     def import_files(self,source="Local"):
         paths=filedialog.askopenfilenames(title="Import games or packages")
@@ -159,6 +178,7 @@ class Moros:
             self.heading("Appearance","Ambient stars move slowly. Disable motion for a calmer, lower-power interface.")
             Pill(self.body,"Motion: "+("off" if self.reduce else "on"),self.toggle_motion,164,False,BG).pack(anchor="w")
             self.heading("Storage",str(self.lib.path))
+            Pill(self.body,"Check local paths",self.refresh_presence,172,False,BG).pack(anchor="w")
             self.heading("Native integration","Linux host preview. Voramnia graphics, process, storage and account adapters are pending.")
             return
         games=list(self.lib.games.values())
@@ -172,6 +192,11 @@ class Moros:
             games.sort(key=lambda g:(-g.played,g.title.casefold()))
         else:
             filters=tk.Frame(self.body,bg=BG);filters.pack(fill="x",pady=7)
+            sourcebar=tk.Frame(self.body,bg=BG);sourcebar.pack(fill="x",pady=4)
+            label(sourcebar,"Source",10,MUTED).pack(side="left",padx=(0,10))
+            choices=ttk.Combobox(sourcebar,textvariable=self.source_filter,values=("All sources",)+SOURCES,state="readonly",width=20)
+            choices.pack(side="left");choices.bind("<<ComboboxSelected>>",lambda e:self.search_changed())
+            if self.source_filter.get()!="All sources":games=[g for g in games if g.source==self.source_filter.get()]
             for name in ("All","Installed","Owned / remote","Favorites"):
                 Pill(filters,name,lambda n=name:self.set_filter(n),136,self.filter==name,BG).pack(side="left",padx=(0,8))
             if self.filter=="Installed":games=[g for g in games if g.installed]
@@ -179,39 +204,68 @@ class Moros:
             if self.filter=="Favorites":games=[g for g in games if g.favorite]
             games.sort(key=lambda g:g.title.casefold())
         q=self.query.get().strip().casefold()
-        if q:games=[g for g in games if q in (g.title+" "+g.source+" "+g.platform).casefold()]
+        if q:games=[g for g in games if q in (g.title+" "+g.custom_title+" "+g.source+" "+g.platform).casefold()]
         if not games:
             self.heading("The orbit is clear","Import your games or scan a connected local launcher from Accounts.")
             Pill(self.body,"Find my games",lambda:self.navigate("Accounts"),165,True,BG).pack(anchor="w",pady=12)
             return
         if self.detail_id and self.detail_id in self.lib.games:self.details(self.lib.games[self.detail_id])
+        total=len(games)
+        pages=max(1,(total+self.page_size-1)//self.page_size)
+        self.page_index=min(self.page_index,pages-1)
+        start=self.page_index*self.page_size
+        games=games[start:start+self.page_size]
+        pager=tk.Frame(self.body,bg=BG);pager.pack(fill="x",pady=8)
+        label(pager,f"{start+1}–{start+len(games)} of {total}  •  Page {self.page_index+1}/{pages}",10,MUTED).pack(side="left")
+        if self.page_index+1<pages:Pill(pager,"Next",lambda:self.change_page(1),84,False,BG).pack(side="right",padx=3)
+        if self.page_index>0:Pill(pager,"Previous",lambda:self.change_page(-1),100,False,BG).pack(side="right",padx=3)
         grid=tk.Frame(self.body,bg=BG);grid.pack(fill="x",pady=8)
         for col in range(2):grid.grid_columnconfigure(col,weight=1,uniform="g")
         for i,g in enumerate(games):
             tile=tk.Frame(grid,bg=PANEL,padx=12,pady=10);tile.grid(row=i//2,column=i%2,sticky="nsew",padx=(0,10),pady=(0,10))
-            art=tk.Canvas(tile,height=75,bg=PANEL,highlightthickness=0,cursor="hand2",takefocus=1);art.pack(fill="x")
+            art=tk.Canvas(tile,height=116,bg=PANEL,highlightthickness=0,cursor="hand2",takefocus=1);art.pack(fill="x")
             def draw(e=None,c=art,game=g):
-                w=c.winfo_width();c.delete("all");roundrect(c,1,1,w-1,73,12,fill=CARD,outline="#384460")
-                c.create_oval(w-90,-19,w-12,59,outline=ACC,width=2);c.create_arc(w-114,10,w+6,48,start=170,extent=200,outline=CYAN,style="arc")
-                c.create_text(14,20,text=game.source.upper(),fill=CYAN,font=(FONT,8,"bold"),anchor="w")
-                c.create_text(14,48,text=game.title[:32]+("…" if len(game.title)>32 else ""),fill=TEXT,font=(FONT,12,"bold"),anchor="w")
+                w=c.winfo_width();c.delete("all")
+                seed=int(hashlib.sha256(game.id.encode()).hexdigest()[:8],16)
+                rng=random.Random(seed)
+                palettes=[("#161a36","#49417c","#a9a1ff"),("#102b37","#26566b","#80d9e9"),("#28182c","#6b365a","#e6acd1"),("#162c2c","#355f50","#9de1b4")]
+                dark,mid,light=palettes[seed%len(palettes)]
+                roundrect(c,1,1,w-1,115,14,fill=dark,outline=mid)
+                for _ in range(26):
+                    x=rng.randrange(max(1,w));y=rng.randrange(6,110)
+                    c.create_oval(x,y,x+1,y+1,fill=light,outline="")
+                cx=w-64;cy=49;r=33+seed%12
+                c.create_oval(cx-r,cy-r,cx+r,cy+r,fill=mid,outline=light,width=1)
+                c.create_arc(cx-r-17,cy-14,cx+r+17,cy+14,start=170,extent=200,outline=light,style="arc",width=2)
+                c.create_text(14,18,text=game.source.upper(),fill=light,font=(FONT,8,"bold"),anchor="w")
+                title=game.custom_title or game.title
+                c.create_rectangle(3,73,max(3,w-3),112,fill=dark,outline="")
+                c.create_text(14,91,text=title[:34]+("…" if len(title)>34 else ""),fill=TEXT,font=(FONT,12,"bold"),anchor="w")
             art.bind("<Configure>",draw);art.bind("<Button-1>",lambda e,gid=g.id:self.select(gid));art.bind("<Return>",lambda e,gid=g.id:self.select(gid))
             label(tile,g.platform+"  •  "+("Local record" if g.installed else "Not installed"),9,MUTED).pack(anchor="w",pady=6)
-            Pill(tile,"Open details",lambda gid=g.id:self.select(gid),125).pack(anchor="w")
+            actions=tk.Frame(tile,bg=PANEL);actions.pack(fill="x")
+            if g.launch_kind and g.installed:Pill(actions,"Play",lambda game=g:self.play(game),84,True).pack(side="left",padx=(0,5))
+            Pill(actions,"Details",lambda gid=g.id:self.select(gid),92).pack(side="left",padx=(0,5))
+            Pill(actions,"★" if g.favorite else "☆",lambda game=g:self.favorite(game),42).pack(side="right")
     def select(self,gid):
         self.detail_id=gid;self.render();self.canvas.yview_moveto(0)
-    def set_filter(self,f):self.filter=f;self.render()
-    def toggle_motion(self):self.reduce=not self.reduce;self.paint_hero();self.render()
+    def set_filter(self,f):self.filter=f;self.page_index=0;self.render()
+    def toggle_motion(self):
+        self.reduce=not self.reduce;self.lib.preferences["reduce_motion"]=self.reduce;self.lib.save();self.paint_hero();self.render()
     def details(self,g):
         f=tk.Frame(self.body,bg=PANEL,padx=14,pady=14);f.pack(fill="x",pady=8)
-        label(f,g.title,19).pack(anchor="w")
+        label(f,g.custom_title or g.title,19).pack(anchor="w")
         label(f,g.source+"  /  "+g.platform,10,CYAN).pack(anchor="w",pady=4)
         label(f,g.path or "No local path",9,MUTED,wraplength=620,justify="left").pack(anchor="w")
         row=tk.Frame(f,bg=PANEL);row.pack(fill="x",pady=8)
-        if g.launch_kind:Pill(row,"Play" if g.installed else "Open in Steam",lambda:self.play(g),138,True).pack(side="left",padx=(0,8))
+        if g.launch_kind:Pill(row,"Play" if g.installed else "Open launcher",lambda:self.play(g),138,True).pack(side="left",padx=(0,8))
         else:label(row,"Runtime unavailable",10,MUTED).pack(side="left",padx=(0,8))
         Pill(row,"Unfavorite" if g.favorite else "Favorite",lambda:self.favorite(g),115).pack(side="left",padx=(0,8))
+        Pill(row,"Rename",lambda:self.rename(g),90).pack(side="left",padx=(0,8))
         Pill(row,"Remove",lambda:self.remove(g),90).pack(side="left")
+    def rename(self,g):
+        title=simpledialog.askstring("Display title","Custom title (blank restores original):",initialvalue=g.custom_title or g.title,parent=self.root)
+        if title is not None:g.custom_title=title.strip()[:512];self.lib.save();self.render()
     def favorite(self,g):g.favorite=not g.favorite;self.lib.save();self.render()
     def remove(self,g):
         if messagebox.askyesno("Remove record",f"Remove {g.title} from Moros? Game files will not be deleted."):
@@ -232,7 +286,10 @@ class Moros:
                 Pill(row,"Scan local data",lambda s=source:self.scan(s),146,True).pack(side="left",padx=(0,8))
                 Pill(row,"Choose folder",lambda s=source:self.scan(s,True),140).pack(side="left",padx=(0,8))
                 if source=="Steam":Pill(row,"Syncing…" if self.syncing else "Sync owned games",self.sync_steam,166).pack(side="left")
-            else:Pill(row,"Import files",lambda s=source:self.import_files(s),140).pack(side="left")
+            else:
+                Pill(row,"Import files",lambda s=source:self.import_files(s),120).pack(side="left",padx=(0,6))
+                if source=="GOG Galaxy":Pill(row,"Scan GOG folder",lambda:self.scan("GOG Galaxy",True),142).pack(side="left",padx=(0,6))
+                Pill(row,"Import catalog CSV",lambda s=source:self.import_catalog(s),166).pack(side="left")
 def main():
     data=Path(os.environ.get("XDG_DATA_HOME",Path.home()/".local/share"))/"moros"/"library.json"
     root=tk.Tk()
