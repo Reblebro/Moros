@@ -22,7 +22,7 @@ def stage(root):
         changes[f]=data.replace(a,b,1)
     patch("src/desktop.h",'#include "offline_update.h"','#include "offline_update.h"\n #include "moros_ui.h"')
     patch("src/desktop.h","struct desktop { int w,h,selected,step;","struct desktop { unsigned moros_open; moros_ui moros; int w,h,selected,step;")
-    patch("src/desktop.h","CANCEL_UPDATE };","CANCEL_UPDATE, MOROS, MOROS_FAVORITE };")
+    patch("src/desktop.h","CANCEL_UPDATE };","CANCEL_UPDATE, MOROS, MOROS_FAVORITE, MOROS_IMPORT, MOROS_DETAILS };")
     patch("src/desktop.c","d->w=w;d->h=h;d->selected=0;","moros_ui_init(&d->moros);d->moros_open=0;d->w=w;d->h=h;d->selected=0;")
     patch("src/desktop.c","void desktop_action(struct desktop*d,enum action a){",'''void desktop_action(struct desktop*d,enum action a){
  if(a==MOROS){d->moros_open=!d->moros_open;d->notes_open=0;d->settings_open=0;d->drag=-1;return;}
@@ -30,16 +30,16 @@ def stage(root):
   enum moros_key key;
   switch(a){case NEXT:key=MK_NEXT;break;case PREVIOUS:key=MK_PREV;break;
    case LEFT:key=MK_LEFT;break;case RIGHT:key=MK_RIGHT;break;case UP:key=MK_UP;break;
-   case DOWN:key=MK_DOWN;break;case CLOSE_SETTINGS:key=MK_ESCAPE;break;case MOROS_FAVORITE:key=MK_FAVORITE;break;default:return;}
+   case DOWN:key=MK_DOWN;break;case CLOSE_SETTINGS:key=MK_ESCAPE;break;case MOROS_FAVORITE:key=MK_FAVORITE;break;case MOROS_IMPORT:key=MK_IMPORT;break;case MOROS_DETAILS:key=MK_DETAILS;break;default:return;}
   if(moros_ui_key(&d->moros,key,d->w,d->h,0,0))d->moros_open=0;
   return;
  }''')
-    patch("src/desktop.c","case CANCEL_UPDATE:return;","case CANCEL_UPDATE:case MOROS:case MOROS_FAVORITE:return;")
+    patch("src/desktop.c","case CANCEL_UPDATE:return;","case CANCEL_UPDATE:case MOROS:case MOROS_FAVORITE:case MOROS_IMPORT:case MOROS_DETAILS:return;")
     patch("src/desktop.c","d->my=clamp(d->my+clamp(dy,-32768,32768),0,d->h-1);",'''d->my=clamp(d->my+clamp(dy,-32768,32768),0,d->h-1);
  if(d->moros_open){if((buttons&1)&&!(d->buttons&1)&&moros_ui_click(&d->moros,d->w,d->h,d->mx,d->my,0,0))d->moros_open=0;d->buttons=buttons;return;}
  if((buttons&1)&&!(d->buttons&1)&&d->my<TOP_H&&d->mx>=d->w-SETTINGS_BUTTON_W-NOTES_BUTTON_W-104&&d->mx<d->w-SETTINGS_BUTTON_W-NOTES_BUTTON_W){desktop_action(d,MOROS);d->buttons=buttons;return;}
 ''')
-    patch("src/input.c","case 0x41:*a=CANCEL_UPDATE;break;","case 0x41:*a=CANCEL_UPDATE;break;case 0x42:*a=MOROS;break;case 0x43:*a=MOROS_FAVORITE;break;")
+    patch("src/input.c","case 0x41:*a=CANCEL_UPDATE;break;","case 0x41:*a=CANCEL_UPDATE;break;case 0x42:*a=MOROS;break;case 0x43:*a=MOROS_FAVORITE;break;case 0x44:*a=MOROS_IMPORT;break;case 0x57:*a=MOROS_DETAILS;break;")
     patch("src/kernel.c","static struct desktop d,old;","static struct desktop d,old;\nstatic moros_catalog moros_library;\nstatic moros_game moros_records[256];\nstatic moros_fields moros_record_fields[256];")
     patch("src/kernel.c","desktop_init(&d,b->width,b->height);","desktop_init(&d,b->width,b->height);\n moros_catalog_init(&moros_library,moros_records,moros_record_fields,256);moros_ui_bind_catalog(&d.moros,&moros_library);")
     patch("src/kernel.c","static struct desktop d,old;",'''static struct desktop d,old;
@@ -73,8 +73,8 @@ static int pref_flush(void*c){struct state_io*io=c;return io->flush(io->ctx);}
 #endif
  d.hardware.valid=1;''')
     patch("src/kernel.c","if(d.notes_open){if(!keyboard_editor_byte","if(d.notes_open||d.moros_open){if(!keyboard_editor_byte")
-    patch("src/kernel.c"," if(ch){if(!desktop_note_char"," if(d.moros_open){if(ch)moros_ui_char(&d.moros,ch,d.w,d.h,0,0);\n#ifdef MOROS_VM_PREFS\n else if(a==SAVE&&d.moros.view==MV_SETTINGS&&disk)moros_ui_save_preferences(&d.moros,&pref_io);\n else if(a==SAVE&&disk&&d.moros.library_storage&&(d.moros.view==MV_HOME||d.moros.view==MV_LIBRARY||d.moros.view==MV_EMULATION)){uint64_t g=d.moros.library_generation;int r=moros_library_save(&library_io,&moros_library,&moros_scratch,library_workspace,sizeof library_workspace,&g);moros_ui_library_state(&d.moros,1,r==1?MPS_SAVED:MPS_ERROR,g);}\n#endif\n else desktop_action(&d,a);}\n else if(ch){if(!desktop_note_char")
-    patch("src/kernel.c",'log("VORAMNIA: INPUT APPLIED\\r\\n");','value("VORAMNIA: MOROS OPEN ",d.moros_open);value("VORAMNIA: MOROS VIEW ",d.moros.view);value("VORAMNIA: MOROS QUERY LENGTH ",d.moros.query_length);value("VORAMNIA: MOROS DENSITY ",d.moros.density);value("VORAMNIA: MOROS PREF STATUS ",d.moros.pref_status);value("VORAMNIA: MOROS PREF GENERATION ",d.moros.pref_generation);value("VORAMNIA: MOROS LIBRARY GENERATION ",d.moros.library_generation);value("VORAMNIA: MOROS LIBRARY COUNT ",d.moros.count);value("VORAMNIA: MOROS LIBRARY STATUS ",d.moros.library_status);value("VORAMNIA: MOROS FIRST FAVORITE ",d.moros.count?d.moros.games[0].favorite:0);log("VORAMNIA: INPUT APPLIED\\r\\n");')
+    patch("src/kernel.c"," if(ch){if(!desktop_note_char"," if(d.moros_open){if(ch)moros_ui_char(&d.moros,ch,d.w,d.h,0,0);\n#ifdef MOROS_VM_PREFS\n else if(a==SAVE&&d.moros.view==MV_SETTINGS&&disk)moros_ui_save_preferences(&d.moros,&pref_io);\n else if(a==SAVE&&disk&&!d.moros.modal&&d.moros.library_storage&&(d.moros.view==MV_HOME||d.moros.view==MV_LIBRARY||d.moros.view==MV_EMULATION)){uint64_t g=d.moros.library_generation;int r=moros_library_save(&library_io,&moros_library,&moros_scratch,library_workspace,sizeof library_workspace,&g);moros_ui_library_state(&d.moros,1,r==1?MPS_SAVED:MPS_ERROR,g);}\n#endif\n else desktop_action(&d,a);}\n else if(ch){if(!desktop_note_char")
+    patch("src/kernel.c",'log("VORAMNIA: INPUT APPLIED\\r\\n");','value("VORAMNIA: MOROS OPEN ",d.moros_open);value("VORAMNIA: MOROS VIEW ",d.moros.view);value("VORAMNIA: MOROS QUERY LENGTH ",d.moros.query_length);value("VORAMNIA: MOROS DENSITY ",d.moros.density);value("VORAMNIA: MOROS PREF STATUS ",d.moros.pref_status);value("VORAMNIA: MOROS PREF GENERATION ",d.moros.pref_generation);value("VORAMNIA: MOROS LIBRARY GENERATION ",d.moros.library_generation);value("VORAMNIA: MOROS LIBRARY COUNT ",d.moros.count);value("VORAMNIA: MOROS LIBRARY STATUS ",d.moros.library_status);value("VORAMNIA: MOROS MODAL ",d.moros.modal);value("VORAMNIA: MOROS FIRST FAVORITE ",d.moros.count?d.moros.games[0].favorite:0);log("VORAMNIA: INPUT APPLIED\\r\\n");')
     patch("src/graphics.c",'text(w-SETTINGS_BUTTON_W-NOTES_BUTTON_W+8,12,"NOTES",2,0xe5e8f6);','text(w-SETTINGS_BUTTON_W-NOTES_BUTTON_W+8,12,"NOTES",2,0xe5e8f6);rect(w-SETTINGS_BUTTON_W-NOTES_BUTTON_W-104,4,100,32,0x292542);text(w-SETTINGS_BUTTON_W-NOTES_BUTTON_W-94,12,"MOROS",2,0x80d9e9);')
     patch("src/graphics.c","if(d->notes_open)notes_draw(d);if(d->mouse_visible)","if(d->notes_open)notes_draw(d);if(d->moros_open){const moros_painter p={rect,text};moros_ui_draw(&d->moros,w,h,&p);}if(d->mouse_visible)")
     patch("src/graphics.c","if(old->w!=d->w||old->h!=d->h){draw_desktop","if(old->w!=d->w||old->h!=d->h||old->moros_open!=d->moros_open||(d->moros_open&&old->moros.revision!=d->moros.revision)){draw_desktop")

@@ -48,3 +48,6 @@ Moros now has a freestanding dual-slot preference journal for density, columns, 
 
 ## Native library persistence candidate
 A freestanding versioned, dual-bank game catalog snapshot now supports durable metadata, source IDs, platform hints and favorites, with rollback after damaged snapshots and no silent truncation. The disposable VM integration loads metadata at startup and saves explicitly with F2. Physical storage remains disabled; the provisional VM allocation requires SOQA review. No real filesystem provider, store login, or executable runtime is supplied by this change.
+
+## Native game management checkpoint
+Import, game details and confirmation-only metadata removal are implemented in the canonical C interface. The import provider contract requires current file-service verification before catalog registration; the review guest has no provider and says so. Tests exercise both missing-service behavior and explicit synthetic provider acceptance. Removing a record never deletes game files.

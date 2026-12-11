@@ -81,6 +81,8 @@ def main():
                     ("tab",1,1,0,0,"library"),
                     ("a",1,1,1,0,"search"),
                     ("backspace",1,1,0,0,"search-cleared"),
+                    ("f10",1,1,0,0,"import-unavailable"),
+                    ("esc",1,1,0,0,"import-closed"),
                     ("tab",1,2,0,0,"accounts"),
                     ("tab",1,3,0,0,"emulation"),
                     ("tab",1,4,0,0,"settings"),
@@ -110,6 +112,7 @@ def main():
                         status=2 if name=="favorite" else 3
                         got=tuple(gate.last_value(data,k) for k in ("MOROS LIBRARY COUNT","MOROS FIRST FAVORITE","MOROS LIBRARY GENERATION","MOROS LIBRARY STATUS"))
                         if got!=(1,favorite,generation,status):raise RuntimeError("Wrong library persistence receipt: "+str(got))
+                    if gate.last_value(data,"MOROS MODAL")!=(1 if name=="import-unavailable" else 0):raise RuntimeError("Unexpected native dialog state")
                     if not gate.last_value(data,"REDRAW PIXELS"):raise RuntimeError("Missing real guest redraw")
                     if tuple(gate.last_value(data,k) for k in ("ICON X","ICON Y"))!=(24,56):
                         raise RuntimeError("Moros input changed desktop placement")

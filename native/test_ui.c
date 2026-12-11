@@ -11,6 +11,9 @@ static void text(int x,int y,const char*s,int z,uint32_t c){
 static int dispatch(void*ctx,const moros_game*g,const moros_launch_request*r){
     (void)g;assert(r->runtime==MOROS_STEAM_CLIENT);(*(int*)ctx)++;return 1;
 }
+static int confirm_import(void*ctx,const moros_import_entry*e){
+    (void)e;return *(int*)ctx;
+}
 int main(void){
     moros_ui u;moros_ui_init(&u);
     const moros_game games[]={{"a","Alpha","", "42",MOROS_STEAM,MOROS_STEAM_CLIENT,1,0},{"b","Beta","",0,MOROS_LOCAL,MOROS_EMULATION,1,1}};
@@ -58,4 +61,24 @@ int main(void){
     moros_ui_draw(&u,W,H,&p);
     assert(moros_catalog_remove(&cat,1));
     assert(moros_catalog_remove(&cat,0));moros_ui_refresh_catalog(&u);assert(!u.count);
+    W=640;H=480;moros_ui_init(&u);moros_ui_bind_catalog(&u,&cat);
+    moros_ui_key(&u,MK_IMPORT,W,H,0,0);assert(u.modal==MM_IMPORT);
+    moros_ui_draw(&u,W,H,&p);
+    moros_ui_key(&u,MK_ENTER,W,H,0,0);assert(u.modal_status==1&&!cat.count);
+    moros_ui_key(&u,MK_ESCAPE,W,H,0,0);assert(!u.modal);
+    const moros_import_entry candidates[]={{"fixture","Fixture","/test.wbfs"},{"second","Android","/test.apk"}};
+    int allowed=0;moros_ui_bind_imports(&u,candidates,2,confirm_import,&allowed);
+    moros_ui_key(&u,MK_IMPORT,W,H,0,0);
+    moros_ui_key(&u,MK_DOWN,W,H,0,0);assert(u.import_selected==1);
+    moros_ui_draw(&u,W,H,&p);
+    moros_ui_key(&u,MK_ENTER,W,H,0,0);assert(u.modal_status==2&&!cat.count);
+    allowed=1;moros_ui_key(&u,MK_ENTER,W,H,0,0);assert(!u.modal&&cat.count==1&&u.status==MS_IMPORT_OK);
+    assert(cat.fields[0].platform==MP_ANDROID);
+    moros_ui_key(&u,MK_DETAILS,W,H,0,0);assert(u.modal==MM_DETAILS);
+    moros_ui_draw(&u,W,H,&p);
+    moros_ui_key(&u,MK_ENTER,W,H,0,0);assert(u.modal==MM_REMOVE&&cat.count==1);
+    moros_ui_draw(&u,W,H,&p);
+    moros_ui_key(&u,MK_ESCAPE,W,H,0,0);assert(!u.modal&&cat.count==1);
+    moros_ui_key(&u,MK_DETAILS,W,H,0,0);moros_ui_key(&u,MK_ENTER,W,H,0,0);
+    moros_ui_key(&u,MK_ENTER,W,H,0,0);assert(!u.modal&&!cat.count&&u.status==MS_REMOVED);
 }
