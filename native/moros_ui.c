@@ -27,7 +27,7 @@ static void reset_selection(moros_ui*u){u->selected=0;u->status=MS_IDLE;}
 void moros_ui_init(moros_ui*u){
     if(!u)return;
     u->catalog=0;u->games=0;u->count=0;u->selected=0;u->view=MV_HOME;u->filter=MOROS_ALL;
-    u->revision=1;u->density=0;u->columns=0;u->art=1;u->expansive=1;u->launch_attempts=0;u->launch_accepted=0;u->pref_status=MPS_VOLATILE;u->pref_storage=0;u->pref_generation=0;u->status=MS_IDLE;u->source=-1;u->query_length=0;
+    u->revision=1;u->density=0;u->columns=0;u->art=1;u->expansive=1;u->launch_attempts=0;u->launch_accepted=0;u->pref_status=MPS_VOLATILE;u->pref_storage=0;u->pref_generation=0;u->library_generation=0;u->library_storage=0;u->library_status=MPS_VOLATILE;u->status=MS_IDLE;u->source=-1;u->query_length=0;
     for(unsigned i=0;i<sizeof u->query;i++)u->query[i]=0;
 }
 static void preference_changed(moros_ui*u){
@@ -63,6 +63,10 @@ void moros_ui_bind_catalog(moros_ui*u,moros_catalog*c){
     if(!c){moros_ui_bind(u,0,0);return;}
     u->catalog=c;moros_ui_refresh_catalog(u);
 }
+void moros_ui_library_state(moros_ui*u,unsigned storage,unsigned status,uint64_t generation){
+    if(!u)return;
+    u->library_storage=storage;u->library_status=status;u->library_generation=generation;bump(u);
+}
 static size_t collect(const moros_ui*u,size_t offset,size_t*out,size_t cap,size_t*total){
     moros_query q={(enum moros_filter)u->filter,u->source,u->query};
     if(u->view!=MV_EMULATION)return moros_page(u->games,u->count,q,offset,out,cap,total);
@@ -83,6 +87,15 @@ static void set_view(moros_ui*u,unsigned v){
     u->view=v%MV_COUNT;u->source=-1;u->filter=MOROS_ALL;u->query_length=0;u->query[0]=0;
     reset_selection(u);bump(u);
 }
+static void favorite(moros_ui*u){
+    size_t index;
+    if(u->catalog&&collect(u,u->selected,&index,1,0)&&moros_catalog_favorite(u->catalog,index)){
+        size_t total=0;collect(u,0,0,0,&total);
+        if(u->selected>=total)u->selected=total?total-1:0;
+        u->library_status=u->library_storage?MPS_DIRTY:MPS_VOLATILE;
+        u->status=MS_IDLE;bump(u);
+    }
+}
 static void activate(moros_ui*u,moros_dispatch send,void*ctx){
     size_t index,total=0;
     if(!collect(u,u->selected,&index,1,&total)){u->status=MS_NO_GAME;bump(u);return;}
@@ -102,6 +115,7 @@ int moros_ui_key(moros_ui*u,enum moros_key key,int w,int h,moros_dispatch send,v
     }
     if(!catalog_view(u))return 0;
     if(key==MK_ENTER){activate(u,send,ctx);return 0;}
+    if(key==MK_FAVORITE){favorite(u);return 0;}
     size_t total=0;collect(u,0,0,0,&total);
     if(!total)return 0;
     if(u->selected>=total)u->selected=total-1;
@@ -139,15 +153,7 @@ int moros_ui_click(moros_ui*u,int w,int h,int x,int y,moros_dispatch send,void*c
     if(!catalog_view(u))return 0;
     if(hit(x,y,l.bx,l.y+82,100,28)){u->filter=(u->filter+1)%4;reset_selection(u);bump(u);return 0;}
     if(hit(x,y,l.bx+106,l.y+82,118,28)){u->source=u->source==MOROS_LOCAL?-1:u->source+1;reset_selection(u);bump(u);return 0;}
-    if(u->catalog&&hit(x,y,l.x+l.w-216,l.y+l.h-44,66,30)){
-        size_t index;
-        if(collect(u,u->selected,&index,1,0)&&moros_catalog_favorite(u->catalog,index)){
-            size_t total=0;collect(u,0,0,0,&total);
-            if(u->selected>=total)u->selected=total?total-1:0;
-            u->status=MS_IDLE;bump(u);
-        }
-        return 0;
-    }
+    if(u->catalog&&hit(x,y,l.x+l.w-216,l.y+l.h-44,66,30)){favorite(u);return 0;}
     if(hit(x,y,l.x+l.w-144,l.y+l.h-44,128,30)){activate(u,send,ctx);return 0;}
     size_t capacity=page_capacity(l),total=0;collect(u,0,0,0,&total);
     size_t selected=u->selected<total?u->selected:0,start=selected/capacity*capacity;
@@ -312,7 +318,7 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
         if(g->favorite)p->text(x+cw-18,y+8,"F",1,ACCENT);
     }
     if(u->status!=MS_IDLE)textfit(p,l.bx,l.y+l.h-64,status[u->status],1,l.bw,ACCENT);
-    else if(n)textfit(p,l.bx,l.y+l.h-64,u->games[indices[selected-start]].title,1,l.bw,INK);
+    else if(n){const char*state[]={"SESSION LIBRARY","F2 SAVE LIBRARY","UNSAVED LIBRARY / F2 SAVE","LIBRARY SAVED","LIBRARY STORAGE ERROR"};textfit(p,l.bx,l.y+l.h-64,state[u->library_status],1,l.bw,ACCENT);}
     button(p,l.bx,l.y+l.h-44,50,30,"PREV",0);button(p,l.bx+56,l.y+l.h-44,50,30,"NEXT",0);
     num(p,l.bx+116,l.y+l.h-35,total,DIM);
     textfit(p,l.bx+116,l.y+l.h-22,"MATCHES",1,l.bw-(u->catalog?322:250),DIM);

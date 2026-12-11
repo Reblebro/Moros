@@ -45,3 +45,6 @@ The native UI is the product of record. Responsive game cards, compact list, col
 
 ## Native preference persistence review
 Moros now has a freestanding dual-slot preference journal for density, columns, artwork and window size. Explicit F2 saving and reload are wired into the disposable Voramnia VM review build. The ordinary storage-disabled build remains unchanged in its disk permissions. Production persistence awaits Lilly's storage allocation review. CI exercises two isolated cold boots and checks unrelated disk bytes remain unchanged.
+
+## Native library persistence candidate
+A freestanding versioned, dual-bank game catalog snapshot now supports durable metadata, source IDs, platform hints and favorites, with rollback after damaged snapshots and no silent truncation. The disposable VM integration loads metadata at startup and saves explicitly with F2. Physical storage remains disabled; the provisional VM allocation requires SOQA review. No real filesystem provider, store login, or executable runtime is supplied by this change.
