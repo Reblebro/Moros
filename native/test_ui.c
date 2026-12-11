@@ -41,5 +41,21 @@ int main(void){
     /* Actual favorite button position for 640x480 layout. */
     moros_ui_click(&u,640,480,410,400,0,0);
     assert(rows[0].favorite);
+    assert(moros_catalog_import_archive(&cat,"apk","Android","/test.apk")==MC_ADDED);
+    moros_ui_refresh_catalog(&u);
+    W=2560;H=1440;moros_ui_draw(&u,W,H,&p);
+    moros_ui_key(&u,MK_RIGHT,W,H,0,0);assert(u.selected==1);
+    moros_ui_key(&u,MK_ENTER,W,H,0,0);assert(u.launch_attempts==1&&u.launch_accepted==0);
+    for(unsigned i=0;i<4;i++)moros_ui_key(&u,MK_NEXT,W,H,0,0);
+    assert(u.view==MV_SETTINGS);
+    /* At 2560x1440, expansive window starts at (180,130), content x=326. */
+    moros_ui_click(&u,W,H,350,292,0,0);assert(u.columns==1);
+    moros_ui_click(&u,W,H,350,342,0,0);assert(u.art==0);
+    moros_ui_draw(&u,W,H,&p);
+    moros_ui_click(&u,W,H,350,392,0,0);assert(!u.expansive);
+    moros_ui_draw(&u,W,H,&p);
+    moros_ui_key(&u,MK_NEXT,W,H,0,0);assert(u.view==MV_DOWNLOADS);
+    moros_ui_draw(&u,W,H,&p);
+    assert(moros_catalog_remove(&cat,1));
     assert(moros_catalog_remove(&cat,0));moros_ui_refresh_catalog(&u);assert(!u.count);
 }

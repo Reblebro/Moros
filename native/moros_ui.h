@@ -3,7 +3,7 @@
 #include "moros_catalog.h"
 /* Built-in Voramnia surface, no toolkit, heap, filesystem or OS calls.
  * Catalog memory is owned by the host and must remain valid until rebound. */
-enum moros_view { MV_HOME, MV_LIBRARY, MV_ACCOUNTS, MV_EMULATION, MV_SETTINGS, MV_COUNT };
+enum moros_view { MV_HOME, MV_LIBRARY, MV_ACCOUNTS, MV_EMULATION, MV_SETTINGS, MV_DOWNLOADS, MV_COUNT };
 enum moros_key { MK_NEXT, MK_PREV, MK_UP, MK_DOWN, MK_LEFT, MK_RIGHT, MK_ENTER, MK_ESCAPE };
 enum moros_status { MS_IDLE, MS_NO_GAME, MS_RUNTIME_UNAVAILABLE, MS_REQUEST_REJECTED, MS_REQUEST_ACCEPTED };
 typedef struct {
@@ -11,6 +11,8 @@ typedef struct {
     const moros_game *games;
     size_t count, selected;
     unsigned view, filter, revision, density, status;
+    unsigned columns, art, expansive;
+    size_t launch_attempts, launch_accepted;
     int source;
     unsigned query_length;
     char query[49];

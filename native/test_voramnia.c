@@ -3,6 +3,7 @@
 #include "input.h"
 #include <assert.h>
 #include <stdlib.h>
+#include <stdio.h>
 int main(void){
     struct desktop d,old;struct keyboard k={0};enum action a;
     desktop_init(&d,640,480);
@@ -23,5 +24,19 @@ int main(void){
     old=d;
     desktop_action(&d,CLOSE_SETTINGS);assert(!d.moros_open);
     redraw_desktop(&b,&old,&d);assert(graphics_writes()>0);
-    free(pixels);return 0;
+    free(pixels);
+    /* Render actual Voramnia framebuffer with explicit test-only game records at 1440p. */
+    desktop_init(&d,2560,1440);
+    assert(moros_catalog_import_archive(&cat,"apk","Android package","/games/test.apk")==MC_ADDED);
+    assert(moros_catalog_import_archive(&cat,"ipa","iOS package","/games/test.ipa")==MC_ADDED);
+    moros_game g={"42","Steam catalog example","","42",MOROS_STEAM,MOROS_STEAM_CLIENT,0,1};
+    assert(moros_catalog_upsert(&cat,&g,MP_PC)==MC_ADDED);
+    moros_ui_bind_catalog(&d.moros,&cat);desktop_action(&d,MOROS);
+    n=2560ul*1440ul;pixels=calloc(n,sizeof(*pixels));assert(pixels);
+    b.width=2560;b.height=1440;b.stride=2560;b.framebuffer=(uintptr_t)pixels;b.framebuffer_size=n*4;
+    draw_desktop(&b,&d);
+    FILE*f=fopen("moros-native-1440p-fixture.ppm","wb");assert(f);
+    fprintf(f,"P6\n2560 1440\n255\n");
+    for(unsigned long i=0;i<n;i++){uint32_t v=pixels[i];fputc((v>>16)&255,f);fputc((v>>8)&255,f);fputc(v&255,f);}
+    assert(!fclose(f));free(pixels);return 0;
 }

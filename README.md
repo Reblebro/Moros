@@ -39,3 +39,6 @@ Native guest acceptance is also defined in `native/boot_voramnia.py`. Successful
 
 ## Genesis: native library ownership
 The native C catalog now owns validated copies of game metadata using caller-supplied storage, deduplicates by source and stable ID, retains favorites across repeated discovery, classifies Wii, console, Android and iOS archives, supports metadata-only removal, and exposes real source counts. The review kernel binds an initially empty native catalog, with a 256-record early-boot allocation. No native file browser or account authentication exists yet; this is a service boundary ready for Voramnia providers, not live store integration. Linux preview remains legacy and is not the product runtime.
+
+## Native visual parity checkpoint
+The native UI is the product of record. Responsive game cards, compact list, column selection, cosmic artwork, expansive window mode, and request activity now run entirely through Voramnia's own painter and input callbacks. Native settings remain session-only. Downloads are explicitly unavailable until the OS provides that service. The test suite captures a 2560x1440 framebuffer reference with synthetic catalog records, separately from actual guest boot evidence. No production source or user data is imported.
