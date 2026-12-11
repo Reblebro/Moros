@@ -1,0 +1,199 @@
+#include "moros_ui.h"
+#define BG 0x080b17u
+#define PANEL 0x151b30u
+#define EDGE 0x3d456bu
+#define ACTIVE 0x302958u
+#define INK 0xeef2ffu
+#define DIM 0x9caac9u
+#define ACCENT 0x80d9e9u
+#define MAX_ROWS 12
+typedef struct {int x,y,w,h,bx,bw,ry,rh,rows;} layout;
+static int min(int a,int b){return a<b?a:b;}
+static layout measure(int w,int h,unsigned density){
+    layout l;
+    l.w=min(1120,w-32);l.h=min(720,h-96);
+    l.x=(w-l.w)/2;l.y=(h-l.h)/2;
+    l.bx=l.x+146;l.bw=l.w-160;l.ry=l.y+124;
+    l.rh=density?28:42;l.rows=min(MAX_ROWS,(l.y+l.h-56-l.ry)/l.rh);
+    if(l.rows<1)l.rows=1;
+    return l;
+}
+static void bump(moros_ui*u){u->revision++;}
+static void reset_selection(moros_ui*u){u->selected=0;u->status=MS_IDLE;}
+void moros_ui_init(moros_ui*u){
+    if(!u)return;
+    u->games=0;u->count=0;u->selected=0;u->view=MV_HOME;u->filter=MOROS_ALL;
+    u->revision=1;u->density=0;u->status=MS_IDLE;u->source=-1;u->query_length=0;
+    for(unsigned i=0;i<sizeof u->query;i++)u->query[i]=0;
+}
+void moros_ui_bind(moros_ui*u,const moros_game*g,size_t n){
+    if(!u)return;
+    u->games=g;u->count=g?n:0;reset_selection(u);bump(u);
+}
+static size_t collect(const moros_ui*u,size_t offset,size_t*out,size_t cap,size_t*total){
+    moros_query q={(enum moros_filter)u->filter,u->source,u->query};
+    if(u->view!=MV_EMULATION)return moros_page(u->games,u->count,q,offset,out,cap,total);
+    size_t n=0,k=0;
+    for(size_t i=0;i<u->count;i++){
+        if(u->games[i].runtime!=MOROS_EMULATION)continue;
+        size_t one=0;
+        moros_page(u->games+i,1,q,0,0,0,&one);
+        if(!one)continue;
+        if(n>=offset&&k<cap)out[k++]=i;
+        n++;
+    }
+    if(total)*total=n;
+    return k;
+}
+static int catalog_view(const moros_ui*u){return u->view==MV_HOME||u->view==MV_LIBRARY||u->view==MV_EMULATION;}
+static void set_view(moros_ui*u,unsigned v){
+    u->view=v%MV_COUNT;u->source=-1;u->filter=MOROS_ALL;u->query_length=0;u->query[0]=0;
+    reset_selection(u);bump(u);
+}
+static void activate(moros_ui*u,moros_dispatch send,void*ctx){
+    size_t index,total=0;
+    if(!collect(u,u->selected,&index,1,&total)){u->status=MS_NO_GAME;bump(u);return;}
+    moros_launch_request req;
+    const moros_game*g=u->games+index;
+    if(!send||!moros_plan_launch(g,&req))u->status=MS_RUNTIME_UNAVAILABLE;
+    else u->status=send(ctx,g,&req)?MS_REQUEST_ACCEPTED:MS_REQUEST_REJECTED;
+    bump(u);
+}
+int moros_ui_key(moros_ui*u,enum moros_key key,int w,int h,moros_dispatch send,void*ctx){
+    if(!u)return 0;
+    if(key==MK_ESCAPE)return 1;
+    if(key==MK_NEXT||key==MK_PREV){set_view(u,(u->view+MV_COUNT+(key==MK_NEXT?1u:MV_COUNT-1u))%MV_COUNT);return 0;}
+    if(u->view==MV_SETTINGS&&(key==MK_ENTER||key==MK_LEFT||key==MK_RIGHT)){
+        u->density=!u->density;bump(u);return 0;
+    }
+    if(!catalog_view(u))return 0;
+    if(key==MK_ENTER){activate(u,send,ctx);return 0;}
+    size_t total=0;collect(u,0,0,0,&total);
+    if(!total)return 0;
+    if(u->selected>=total)u->selected=total-1;
+    size_t page=(size_t)measure(w,h,u->density).rows;
+    if(key==MK_UP&&u->selected)u->selected--;
+    else if(key==MK_DOWN&&u->selected<total-1)u->selected++;
+    else if(key==MK_LEFT)u->selected=u->selected>page?u->selected-page:0;
+    else if(key==MK_RIGHT)u->selected=total-1-u->selected<page?total-1:u->selected+page;
+    else return 0;
+    u->status=MS_IDLE;bump(u);return 0;
+}
+void moros_ui_char(moros_ui*u,unsigned char c,int w,int h,moros_dispatch send,void*ctx){
+    if(!u)return;
+    if(c=='\n'){moros_ui_key(u,MK_ENTER,w,h,send,ctx);return;}
+    if(!catalog_view(u))return;
+    if(c==8){if(!u->query_length)return;u->query_length--;}
+    else if(c>=32&&c<=126&&u->query_length<sizeof u->query-1){u->query[u->query_length++]=(char)c;}
+    else return;
+    u->query[u->query_length]=0;reset_selection(u);bump(u);
+}
+static int hit(int x,int y,int a,int b,int w,int h){return x>=a&&x<a+w&&y>=b&&y<b+h;}
+int moros_ui_click(moros_ui*u,int w,int h,int x,int y,moros_dispatch send,void*ctx){
+    if(!u)return 0;
+    layout l=measure(w,h,u->density);
+    if(hit(x,y,l.x+l.w-38,l.y+8,30,30))return 1;
+    for(unsigned i=0;i<MV_COUNT;i++)if(hit(x,y,l.x+10,l.y+74+(int)i*43,120,35)){set_view(u,i);return 0;}
+    if(u->view==MV_SETTINGS&&hit(x,y,l.bx,l.y+100,180,34)){u->density=!u->density;bump(u);return 0;}
+    if(!catalog_view(u))return 0;
+    if(hit(x,y,l.bx,l.y+82,100,28)){u->filter=(u->filter+1)%4;reset_selection(u);bump(u);return 0;}
+    if(hit(x,y,l.bx+106,l.y+82,118,28)){u->source=u->source==MOROS_LOCAL?-1:u->source+1;reset_selection(u);bump(u);return 0;}
+    if(hit(x,y,l.x+l.w-144,l.y+l.h-44,128,30)){activate(u,send,ctx);return 0;}
+    if(hit(x,y,l.bx,l.y+l.h-44,50,30))return moros_ui_key(u,MK_LEFT,w,h,send,ctx);
+    if(hit(x,y,l.bx+56,l.y+l.h-44,50,30))return moros_ui_key(u,MK_RIGHT,w,h,send,ctx);
+    size_t rows=(size_t)l.rows,total=0;collect(u,0,0,0,&total);
+    size_t selected=u->selected<total?u->selected:0;
+    size_t start=selected/rows*rows;
+    if(hit(x,y,l.bx,l.ry,l.bw,l.rows*l.rh)){
+        size_t row=(size_t)((y-l.ry)/l.rh);
+        if(start+row<total){u->selected=start+row;u->status=MS_IDLE;bump(u);}
+    }
+    return 0;
+}
+static const char*const views[MV_COUNT]={"HOME","LIBRARY","ACCOUNTS","EMULATION","SETTINGS"};
+static const char*const sources[]={"STEAM","HEROIC","GOG GALAXY","ROCKSTAR","LOCAL"};
+static const char*const filters[]={"ALL","INSTALLED","FAVORITES","REMOTE"};
+static const char*const status[]={"","SELECT A GAME","RUNTIME NOT AVAILABLE","REQUEST REJECTED","REQUEST ACCEPTED"};
+static void rounded(const moros_painter*p,int x,int y,int w,int h,uint32_t c){
+    if(w<8||h<8){if(w>0&&h>0)p->rect(x,y,w,h,c);return;}
+    p->rect(x+3,y,w-6,1,c);p->rect(x+1,y+1,w-2,2,c);
+    p->rect(x,y+3,w,h-6,c);p->rect(x+1,y+h-3,w-2,2,c);p->rect(x+3,y+h-1,w-6,1,c);
+}
+static void textfit(const moros_painter*p,int x,int y,const char*s,int scale,int width,uint32_t color){
+    char b[97];unsigned n=0;int max=width/(6*scale);
+    if(max<0)max=0;
+    if(max>96)max=96;
+    if(!s)s="";
+    for(;s[n]&&n<(unsigned)max;n++){unsigned char c=(unsigned char)s[n];b[n]=(char)(c>='a'&&c<='z'?c-32:(c>=32&&c<=126?c:' '));}
+    b[n]=0;p->text(x,y,b,scale,color);
+}
+static void num(const moros_painter*p,int x,int y,size_t n,uint32_t color){
+    char b[24];unsigned i=0;
+    do{b[i++]=(char)('0'+n%10);n/=10;}while(n&&i<sizeof b-1);
+    for(unsigned j=0;j<i/2;j++){char t=b[j];b[j]=b[i-j-1];b[i-j-1]=t;}b[i]=0;
+    p->text(x,y,b,1,color);
+}
+static void button(const moros_painter*p,int x,int y,int w,int h,const char*s,int selected){
+    rounded(p,x,y,w,h,selected?ACTIVE:PANEL);
+    p->rect(x+4,y+3,w-8,1,selected?ACCENT:EDGE);
+    textfit(p,x+9,y+(h-7)/2,s,1,w-16,selected?INK:DIM);
+}
+void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
+    if(!u||!p||!p->rect||!p->text||w<640||h<480)return;
+    layout l=measure(w,h,u->density);
+    rounded(p,l.x,l.y,l.w,l.h,EDGE);rounded(p,l.x+1,l.y+1,l.w-2,l.h-2,BG);
+    for(int i=0;i<56;i++)p->rect(l.x+6,l.y+4+i,l.w-12,1,0x11162c+(uint32_t)(i/9));
+    for(unsigned i=0;i<50;i++){
+        int x=l.x+6+(int)((i*137u+91u)%(unsigned)(l.w-12));
+        int y=l.y+5+(int)((i*23u+11u)%48u);
+        p->rect(x,y,1,1,i%9?0x57618b:0xc7c4ff);
+    }
+    p->text(l.x+17,l.y+13,"MOROS",3,INK);p->text(l.x+17,l.y+39,"OMNIVARETH GAME HUB",1,ACCENT);
+    button(p,l.x+l.w-38,l.y+8,30,30,"X",0);
+    rounded(p,l.x+8,l.y+64,126,l.h-72,PANEL);
+    for(unsigned i=0;i<MV_COUNT;i++)button(p,l.x+10,l.y+74+(int)i*43,120,35,views[i],u->view==i);
+    p->text(l.x+18,l.y+l.h-34,"NATIVE PREVIEW",1,DIM);
+    p->text(l.bx,l.y+64,views[u->view],2,INK);
+    if(u->view==MV_ACCOUNTS){
+        for(unsigned i=0;i<4;i++){
+            int y=l.y+93+(int)i*44;
+            rounded(p,l.bx,y,l.bw,36,PANEL);
+            p->text(l.bx+12,y+8,sources[i],1,INK);
+            p->text(l.bx+12,y+21,"ACCOUNT SERVICE NOT CONNECTED",1,DIM);
+        }
+        p->text(l.bx,l.y+l.h-34,"NO CREDENTIALS COLLECTED",1,ACCENT);return;
+    }
+    if(u->view==MV_SETTINGS){
+        p->text(l.bx,l.y+88,"LIBRARY DENSITY",1,DIM);
+        button(p,l.bx,l.y+100,180,34,u->density?"COMPACT":"COMFORTABLE",1);
+        p->text(l.bx,l.y+150,"TAB SWITCH SECTION / ESC CLOSE",1,DIM);
+        p->text(l.bx,l.y+170,"SETTINGS ARE SESSION ONLY",1,DIM);
+        p->text(l.bx,l.y+190,"DESKTOP ICON SIZE BELONGS TO VORAMNIA",1,ACCENT);return;
+    }
+    button(p,l.bx,l.y+82,100,28,filters[u->filter],u->filter!=MOROS_ALL);
+    button(p,l.bx+106,l.y+82,118,28,u->source<0?"ALL SOURCES":sources[u->source],u->source>=0);
+    p->text(l.bx+234,l.y+85,"SEARCH:",1,DIM);
+    textfit(p,l.bx+234,l.y+97,u->query,1,l.bw-238,INK);
+    size_t total=0,indices[MAX_ROWS],rows=(size_t)l.rows;
+    collect(u,0,0,0,&total);
+    size_t selected=u->selected<total?u->selected:0,start=selected/rows*rows;
+    size_t n=collect(u,start,indices,rows,0);
+    if(!n){
+        p->text(l.bx+8,l.ry+18,u->query_length?"NO MATCHES":"NO CATALOG RECORDS",2,INK);
+        p->text(l.bx+8,l.ry+44,u->view==MV_EMULATION?"EMULATION SERVICE NOT CONNECTED":"WAITING FOR A LIBRARY PROVIDER",1,DIM);
+        p->text(l.bx+8,l.ry+60,"NO SAMPLE GAMES ARE INSTALLED",1,DIM);
+    }
+    for(size_t i=0;i<n;i++){
+        const moros_game*g=u->games+indices[i];int y=l.ry+(int)i*l.rh;
+        rounded(p,l.bx,y,l.bw,l.rh-4,start+i==selected?ACTIVE:PANEL);
+        p->rect(l.bx+4,y+5,3,l.rh-14,start+i==selected?ACCENT:EDGE);
+        textfit(p,l.bx+13,y+7,g->title,1,l.bw-20,INK);
+        if(!u->density)textfit(p,l.bx+13,y+21,g->source<=MOROS_LOCAL?sources[g->source]:"UNKNOWN",1,112,DIM);
+        if(!u->density)p->text(l.bx+130,y+21,g->installed?"LOCAL":"REMOTE",1,DIM);
+        if(g->favorite)p->text(l.bx+l.bw-22,y+7,"F",1,ACCENT);
+    }
+    button(p,l.bx,l.y+l.h-44,50,30,"PREV",0);button(p,l.bx+56,l.y+l.h-44,50,30,"NEXT",0);
+    num(p,l.bx+116,l.y+l.h-35,total,DIM);
+    textfit(p,l.bx+116,l.y+l.h-22,status[u->status],1,l.bw-250,ACCENT);
+    button(p,l.x+l.w-144,l.y+l.h-44,128,30,"LAUNCH REQUEST",1);
+}

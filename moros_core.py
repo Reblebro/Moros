@@ -4,7 +4,7 @@ from pathlib import Path
 import json, os, re, shutil, subprocess, tempfile, time, hashlib, csv
 from urllib.parse import urlencode
 
-VERSION = "0.1.0-dev.5"
+VERSION = "0.1.0-dev.6"
 SOURCES = ("Steam", "Heroic", "GOG Galaxy", "Rockstar", "Local")
 FORMATS = {".apk":"Android", ".xapk":"Android", ".ipa":"iOS", ".wbfs":"Wii", ".rvz":"GameCube / Wii", ".gcm":"GameCube", ".iso":"Disc image", ".nes":"NES", ".sfc":"SNES", ".gba":"Game Boy Advance", ".n64":"Nintendo 64", ".nds":"Nintendo DS", ".chd":"Disc image", ".cue":"Disc image"}
 CARD_HEIGHTS = (88, 116, 172, 220)

@@ -1,6 +1,6 @@
 # MOROS | Constellation
 
-**0.1.0-dev.5** — independent implementation, no Orbit code reused.
+**0.1.0-dev.6** — independent implementation, no Orbit code reused.
 
 Moros is the future built-in game hub for Voramnia. This checkpoint is a real Linux host preview, not a native Voramnia build. It uses Python 3 and Tk; no browser wrapper or stored credentials. Optional Steam catalog retrieval contacts Steam directly.
 
@@ -31,3 +31,6 @@ Steam cards use existing local cover images when Pillow is installed (`python3-p
 
 ## Appearance controls (dev.5)
 Settings persist card art height (88/116/172/220 px), preferred columns (auto or 1–4, clamped to available space), page size (12/24/48), cached cover art, card quick actions and ambient motion. Reset restores defaults without changing the library. `assets/moros.svg` is a scalable 512-unit desktop icon master for future native shell registration; it is not a Voramnia desktop installation or an assertion of Voramnia's existing icon size. The current Tk layout uses pixel-based canvas dimensions.
+
+## Native first (dev.6)
+Moros now includes a freestanding graphical frontend, native view state, mouse and keyboard handling, typed launch requests, library search/filters, emulation view and session density settings. `native/stage_voramnia.py` stages it into the exact publicly available Lilly desktop review checkpoint, with a real desktop top-bar entry and F8 shortcut, without changing saved desktop icon records. The built-in frontend is independent of Python/Tk; the Linux preview is retained for compatibility testing. Native catalog data is host-owned; the review adapter starts empty because Voramnia has no live game catalog, file browser, account service or executable runtime in that baseline. No native launch or network capability is implied. Staging is for SOQA review only, not a production OS update.

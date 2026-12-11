@@ -1,0 +1,30 @@
+#ifndef MOROS_UI_H
+#define MOROS_UI_H
+#include "moros_native.h"
+/* Built-in Voramnia surface, no toolkit, heap, filesystem or OS calls.
+ * Catalog memory is owned by the host and must remain valid until rebound. */
+enum moros_view { MV_HOME, MV_LIBRARY, MV_ACCOUNTS, MV_EMULATION, MV_SETTINGS, MV_COUNT };
+enum moros_key { MK_NEXT, MK_PREV, MK_UP, MK_DOWN, MK_LEFT, MK_RIGHT, MK_ENTER, MK_ESCAPE };
+enum moros_status { MS_IDLE, MS_NO_GAME, MS_RUNTIME_UNAVAILABLE, MS_REQUEST_REJECTED, MS_REQUEST_ACCEPTED };
+typedef struct {
+    const moros_game *games;
+    size_t count, selected;
+    unsigned view, filter, revision, density, status;
+    int source;
+    unsigned query_length;
+    char query[49];
+} moros_ui;
+typedef struct {
+    void (*rect)(int,int,int,int,uint32_t);
+    void (*text)(int,int,const char*,int,uint32_t);
+} moros_painter;
+/* A host callback may accept a typed request only if the runtime actually exists.
+ * No callback is installed by the current Voramnia review adapter. */
+typedef int (*moros_dispatch)(void*,const moros_game*,const moros_launch_request*);
+void moros_ui_init(moros_ui*);
+void moros_ui_bind(moros_ui*,const moros_game*,size_t);
+void moros_ui_draw(const moros_ui*,int,int,const moros_painter*);
+int moros_ui_key(moros_ui*,enum moros_key,int,int,moros_dispatch,void*);
+void moros_ui_char(moros_ui*,unsigned char,int,int,moros_dispatch,void*);
+int moros_ui_click(moros_ui*,int,int,int,int,moros_dispatch,void*);
+#endif
