@@ -117,6 +117,10 @@ jobs:
           make -C /tmp/voramnia-review VM_STORAGE=1 MOROS_VM_PREFS=1 all
           python3 native/boot_voramnia.py /tmp/voramnia-review --out native-evidence/prefs-write --prefs write --state /tmp/moros-state.img
           python3 native/boot_voramnia.py /tmp/voramnia-review --out native-evidence/prefs-restore --prefs restore --state /tmp/moros-state.img
+      - name: Prove native library favorite survives a cold boot
+        run: |
+          python3 native/boot_voramnia.py /tmp/voramnia-review --out native-evidence/library-write --library write --state /tmp/moros-library-state.img
+          python3 native/boot_voramnia.py /tmp/voramnia-review --out native-evidence/library-restore --library restore --state /tmp/moros-library-state.img
       - uses: actions/upload-artifact@v4
         if: always()
         with:
