@@ -81,10 +81,10 @@ jobs:
 
   voramnia-review:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y clang lld gcc make python3
+      - run: sudo apt-get update && sudo apt-get install -y clang lld gcc make python3 qemu-system-x86 ovmf
       - name: Fetch pinned Voramnia review baseline
         run: |
           git init -q --object-format=sha256 /tmp/voramnia-review
@@ -98,3 +98,11 @@ jobs:
           cc -std=c11 -Wall -Wextra -Werror -fsanitize=undefined -I/tmp/voramnia-review/src native/test_voramnia.c /tmp/voramnia-review/src/{desktop,graphics,input,moros_native,moros_ui}.c -o /tmp/moros-voramnia-test
           /tmp/moros-voramnia-test
           git -C /tmp/voramnia-review diff --check
+
+      - name: Boot Voramnia and interact with native Moros
+        run: python3 native/boot_voramnia.py /tmp/voramnia-review --out native-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: moros-voramnia-guest-evidence
+          path: native-evidence/

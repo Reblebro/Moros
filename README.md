@@ -34,3 +34,5 @@ Settings persist card art height (88/116/172/220 px), preferred columns (auto or
 
 ## Native first (dev.6)
 Moros now includes a freestanding graphical frontend, native view state, mouse and keyboard handling, typed launch requests, library search/filters, emulation view and session density settings. `native/stage_voramnia.py` stages it into the exact publicly available Lilly desktop review checkpoint, with a real desktop top-bar entry and F8 shortcut, without changing saved desktop icon records. The built-in frontend is independent of Python/Tk; the Linux preview is retained for compatibility testing. Native catalog data is host-owned; the review adapter starts empty because Voramnia has no live game catalog, file browser, account service or executable runtime in that baseline. No native launch or network capability is implied. Staging is for SOQA review only, not a production OS update.
+
+Native guest acceptance is also defined in `native/boot_voramnia.py`. Successful CI attaches the actual Voramnia guest screenshots and serial receipts, distinct from Tk host screenshots.
