@@ -7,6 +7,10 @@ int main(void){
     struct desktop d,old;struct keyboard k={0};enum action a;
     desktop_init(&d,640,480);
     assert(!d.moros_open);
+    moros_catalog cat;moros_game rows[4];moros_fields fields[4];
+    assert(moros_catalog_init(&cat,rows,fields,4));
+    assert(moros_catalog_import_archive(&cat,"wii","Wii Game","/games/test.wbfs")==MC_ADDED);
+    moros_ui_bind_catalog(&d.moros,&cat);assert(d.moros.count==1);
     assert(keyboard_byte(&k,0x42,&a)&&a==MOROS);
     desktop_action(&d,a);assert(d.moros_open);
     desktop_action(&d,NEXT);assert(d.moros.view==MV_LIBRARY);

@@ -40,16 +40,18 @@ def stage(root):
  if((buttons&1)&&!(d->buttons&1)&&d->my<TOP_H&&d->mx>=d->w-SETTINGS_BUTTON_W-NOTES_BUTTON_W-104&&d->mx<d->w-SETTINGS_BUTTON_W-NOTES_BUTTON_W){desktop_action(d,MOROS);d->buttons=buttons;return;}
 ''')
     patch("src/input.c","case 0x41:*a=CANCEL_UPDATE;break;","case 0x41:*a=CANCEL_UPDATE;break;case 0x42:*a=MOROS;break;")
+    patch("src/kernel.c","static struct desktop d,old;","static struct desktop d,old;\nstatic moros_catalog moros_library;\nstatic moros_game moros_records[256];\nstatic moros_fields moros_record_fields[256];")
+    patch("src/kernel.c","desktop_init(&d,b->width,b->height);","desktop_init(&d,b->width,b->height);\n moros_catalog_init(&moros_library,moros_records,moros_record_fields,256);moros_ui_bind_catalog(&d.moros,&moros_library);")
     patch("src/kernel.c","if(d.notes_open){if(!keyboard_editor_byte","if(d.notes_open||d.moros_open){if(!keyboard_editor_byte")
     patch("src/kernel.c"," if(ch){if(!desktop_note_char"," if(d.moros_open){if(ch)moros_ui_char(&d.moros,ch,d.w,d.h,0,0);else desktop_action(&d,a);}\n else if(ch){if(!desktop_note_char")
     patch("src/kernel.c",'log("VORAMNIA: INPUT APPLIED\\r\\n");','value("VORAMNIA: MOROS OPEN ",d.moros_open);value("VORAMNIA: MOROS VIEW ",d.moros.view);value("VORAMNIA: MOROS QUERY LENGTH ",d.moros.query_length);value("VORAMNIA: MOROS DENSITY ",d.moros.density);log("VORAMNIA: INPUT APPLIED\\r\\n");')
     patch("src/graphics.c",'text(w-SETTINGS_BUTTON_W-NOTES_BUTTON_W+8,12,"NOTES",2,0xe5e8f6);','text(w-SETTINGS_BUTTON_W-NOTES_BUTTON_W+8,12,"NOTES",2,0xe5e8f6);rect(w-SETTINGS_BUTTON_W-NOTES_BUTTON_W-104,4,100,32,0x292542);text(w-SETTINGS_BUTTON_W-NOTES_BUTTON_W-94,12,"MOROS",2,0x80d9e9);')
     patch("src/graphics.c","if(d->notes_open)notes_draw(d);if(d->mouse_visible)","if(d->notes_open)notes_draw(d);if(d->moros_open){const moros_painter p={rect,text};moros_ui_draw(&d->moros,w,h,&p);}if(d->mouse_visible)")
     patch("src/graphics.c","if(old->w!=d->w||old->h!=d->h){draw_desktop","if(old->w!=d->w||old->h!=d->h||old->moros_open!=d->moros_open||(d->moros_open&&old->moros.revision!=d->moros.revision)){draw_desktop")
-    patch("Makefile","SOURCES := boot desktop graphics","SOURCES := moros_native moros_ui boot desktop graphics")
+    patch("Makefile","SOURCES := boot desktop graphics","SOURCES := moros_native moros_catalog moros_ui boot desktop graphics")
     # All host targets that link desktop must link the two new modules.
-    f=root/"Makefile";changes[f]=changes[f].replace("src/desktop.c","src/desktop.c src/moros_native.c src/moros_ui.c")
-    for name in ("moros_native.h","moros_native.c","moros_ui.h","moros_ui.c"):
+    f=root/"Makefile";changes[f]=changes[f].replace("src/desktop.c","src/desktop.c src/moros_native.c src/moros_catalog.c src/moros_ui.c")
+    for name in ("moros_native.h","moros_native.c","moros_catalog.h","moros_catalog.c","moros_ui.h","moros_ui.c"):
         dest=root/"src"/name
         if dest.exists():raise ValueError("Refusing to overwrite "+name)
         changes[dest]=(HERE/name).read_text(encoding="utf-8")

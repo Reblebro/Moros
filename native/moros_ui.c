@@ -22,13 +22,22 @@ static void bump(moros_ui*u){u->revision++;}
 static void reset_selection(moros_ui*u){u->selected=0;u->status=MS_IDLE;}
 void moros_ui_init(moros_ui*u){
     if(!u)return;
-    u->games=0;u->count=0;u->selected=0;u->view=MV_HOME;u->filter=MOROS_ALL;
+    u->catalog=0;u->games=0;u->count=0;u->selected=0;u->view=MV_HOME;u->filter=MOROS_ALL;
     u->revision=1;u->density=0;u->status=MS_IDLE;u->source=-1;u->query_length=0;
     for(unsigned i=0;i<sizeof u->query;i++)u->query[i]=0;
 }
 void moros_ui_bind(moros_ui*u,const moros_game*g,size_t n){
     if(!u)return;
-    u->games=g;u->count=g?n:0;reset_selection(u);bump(u);
+    u->catalog=0;u->games=g;u->count=g?n:0;reset_selection(u);bump(u);
+}
+void moros_ui_refresh_catalog(moros_ui*u){
+    if(!u||!u->catalog)return;
+    u->games=u->catalog->games;u->count=u->catalog->count;reset_selection(u);bump(u);
+}
+void moros_ui_bind_catalog(moros_ui*u,moros_catalog*c){
+    if(!u)return;
+    if(!c){moros_ui_bind(u,0,0);return;}
+    u->catalog=c;moros_ui_refresh_catalog(u);
 }
 static size_t collect(const moros_ui*u,size_t offset,size_t*out,size_t cap,size_t*total){
     moros_query q={(enum moros_filter)u->filter,u->source,u->query};
@@ -98,6 +107,15 @@ int moros_ui_click(moros_ui*u,int w,int h,int x,int y,moros_dispatch send,void*c
     if(!catalog_view(u))return 0;
     if(hit(x,y,l.bx,l.y+82,100,28)){u->filter=(u->filter+1)%4;reset_selection(u);bump(u);return 0;}
     if(hit(x,y,l.bx+106,l.y+82,118,28)){u->source=u->source==MOROS_LOCAL?-1:u->source+1;reset_selection(u);bump(u);return 0;}
+    if(u->catalog&&hit(x,y,l.x+l.w-216,l.y+l.h-44,66,30)){
+        size_t index;
+        if(collect(u,u->selected,&index,1,0)&&moros_catalog_favorite(u->catalog,index)){
+            size_t total=0;collect(u,0,0,0,&total);
+            if(u->selected>=total)u->selected=total?total-1:0;
+            u->status=MS_IDLE;bump(u);
+        }
+        return 0;
+    }
     if(hit(x,y,l.x+l.w-144,l.y+l.h-44,128,30)){activate(u,send,ctx);return 0;}
     if(hit(x,y,l.bx,l.y+l.h-44,50,30))return moros_ui_key(u,MK_LEFT,w,h,send,ctx);
     if(hit(x,y,l.bx+56,l.y+l.h-44,50,30))return moros_ui_key(u,MK_RIGHT,w,h,send,ctx);
@@ -160,6 +178,8 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
             rounded(p,l.bx,y,l.bw,36,PANEL);
             p->text(l.bx+12,y+8,sources[i],1,INK);
             p->text(l.bx+12,y+21,"ACCOUNT SERVICE NOT CONNECTED",1,DIM);
+            size_t count=0;for(size_t j=0;j<u->count;j++)if(u->games[j].source==(enum moros_source)i)count++;
+            num(p,l.bx+l.bw-66,y+8,count,ACCENT);
         }
         p->text(l.bx,l.y+l.h-34,"NO CREDENTIALS COLLECTED",1,ACCENT);return;
     }
@@ -181,19 +201,21 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
     if(!n){
         p->text(l.bx+8,l.ry+18,u->query_length?"NO MATCHES":"NO CATALOG RECORDS",2,INK);
         p->text(l.bx+8,l.ry+44,u->view==MV_EMULATION?"EMULATION SERVICE NOT CONNECTED":"WAITING FOR A LIBRARY PROVIDER",1,DIM);
-        p->text(l.bx+8,l.ry+60,"NO SAMPLE GAMES ARE INSTALLED",1,DIM);
+        p->text(l.bx+8,l.ry+60,"NO RECORDS TO DISPLAY",1,DIM);
     }
     for(size_t i=0;i<n;i++){
         const moros_game*g=u->games+indices[i];int y=l.ry+(int)i*l.rh;
         rounded(p,l.bx,y,l.bw,l.rh-4,start+i==selected?ACTIVE:PANEL);
         p->rect(l.bx+4,y+5,3,l.rh-14,start+i==selected?ACCENT:EDGE);
         textfit(p,l.bx+13,y+7,g->title,1,l.bw-20,INK);
-        if(!u->density)textfit(p,l.bx+13,y+21,g->source<=MOROS_LOCAL?sources[g->source]:"UNKNOWN",1,112,DIM);
+        if(!u->density)textfit(p,l.bx+13,y+21,g->source>=MOROS_STEAM&&g->source<=MOROS_LOCAL?sources[g->source]:"UNKNOWN",1,112,DIM);
         if(!u->density)p->text(l.bx+130,y+21,g->installed?"LOCAL":"REMOTE",1,DIM);
+        if(!u->density&&u->catalog)textfit(p,l.bx+190,y+21,moros_platform_name(u->catalog->fields[indices[i]].platform),1,l.bw-210,DIM);
         if(g->favorite)p->text(l.bx+l.bw-22,y+7,"F",1,ACCENT);
     }
     button(p,l.bx,l.y+l.h-44,50,30,"PREV",0);button(p,l.bx+56,l.y+l.h-44,50,30,"NEXT",0);
     num(p,l.bx+116,l.y+l.h-35,total,DIM);
-    textfit(p,l.bx+116,l.y+l.h-22,status[u->status],1,l.bw-250,ACCENT);
+    textfit(p,l.bx+116,l.y+l.h-22,status[u->status],1,l.bw-(u->catalog?322:250),ACCENT);
+    if(u->catalog)button(p,l.x+l.w-216,l.y+l.h-44,66,30,"FAVORITE",0);
     button(p,l.x+l.w-144,l.y+l.h-44,128,30,"LAUNCH REQUEST",1);
 }

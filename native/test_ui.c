@@ -33,4 +33,13 @@ int main(void){
     moros_ui_key(&u,MK_NEXT,W,H,0,0);moros_ui_key(&u,MK_ENTER,W,H,0,0);assert(u.density);
     assert(moros_ui_key(&u,MK_ESCAPE,W,H,0,0)==1);
     moros_ui_bind(&u,0,100);assert(!u.count);
+    moros_catalog cat;moros_game rows[2];moros_fields fields[2];
+    assert(moros_catalog_init(&cat,rows,fields,2));
+    assert(moros_catalog_import_archive(&cat,"wii","Wii","/test.wbfs")==MC_ADDED);
+    moros_ui_init(&u);moros_ui_bind_catalog(&u,&cat);
+    moros_ui_draw(&u,640,480,&p);
+    /* Actual favorite button position for 640x480 layout. */
+    moros_ui_click(&u,640,480,410,400,0,0);
+    assert(rows[0].favorite);
+    assert(moros_catalog_remove(&cat,0));moros_ui_refresh_catalog(&u);assert(!u.count);
 }
