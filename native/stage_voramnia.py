@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Prepare Moros on the pinned Voramnia desktop review baseline, in a disposable checkout.
-No remote writes, storage schema changes, networking, installation or execution of games."""
+No remote writes, networking, installation or execution of games. Optional VM-only preference journal."""
 import argparse
 from pathlib import Path
 import subprocess
@@ -42,16 +42,37 @@ def stage(root):
     patch("src/input.c","case 0x41:*a=CANCEL_UPDATE;break;","case 0x41:*a=CANCEL_UPDATE;break;case 0x42:*a=MOROS;break;")
     patch("src/kernel.c","static struct desktop d,old;","static struct desktop d,old;\nstatic moros_catalog moros_library;\nstatic moros_game moros_records[256];\nstatic moros_fields moros_record_fields[256];")
     patch("src/kernel.c","desktop_init(&d,b->width,b->height);","desktop_init(&d,b->width,b->height);\n moros_catalog_init(&moros_library,moros_records,moros_record_fields,256);moros_ui_bind_catalog(&d.moros,&moros_library);")
+    patch("src/kernel.c","static struct desktop d,old;",'''static struct desktop d,old;
+#ifdef MOROS_VM_PREFS
+#define MOROS_PREF_LBA 1032u
+_Static_assert(MOROS_PREF_LBA>=OFFLINE_PAYLOAD_SECTOR+OFFLINE_PAYLOAD_LIMIT/STATE_SECTOR,"Moros overlaps update payload");
+_Static_assert(MOROS_PREF_LBA+1<STATE_DISK_SECTORS,"Moros exceeds VM disk");
+static int pref_read(void*c,unsigned slot,void*p){struct state_io*io=c;return slot<2&&io->read(io->ctx,MOROS_PREF_LBA+slot,p);}
+static int pref_write(void*c,unsigned slot,const void*p){struct state_io*io=c;return slot<2&&io->write(io->ctx,MOROS_PREF_LBA+slot,p);}
+static int pref_flush(void*c){struct state_io*io=c;return io->flush(io->ctx);}
+#endif
+''')
+    patch("src/kernel.c"," d.hardware.valid=1;",'''#ifdef MOROS_VM_PREFS
+ moros_pref_io pref_io={&storage,pref_read,pref_write,pref_flush};
+ if(disk)moros_ui_load_preferences(&d.moros,&pref_io);
+#endif
+ d.hardware.valid=1;''')
     patch("src/kernel.c","if(d.notes_open){if(!keyboard_editor_byte","if(d.notes_open||d.moros_open){if(!keyboard_editor_byte")
-    patch("src/kernel.c"," if(ch){if(!desktop_note_char"," if(d.moros_open){if(ch)moros_ui_char(&d.moros,ch,d.w,d.h,0,0);else desktop_action(&d,a);}\n else if(ch){if(!desktop_note_char")
-    patch("src/kernel.c",'log("VORAMNIA: INPUT APPLIED\\r\\n");','value("VORAMNIA: MOROS OPEN ",d.moros_open);value("VORAMNIA: MOROS VIEW ",d.moros.view);value("VORAMNIA: MOROS QUERY LENGTH ",d.moros.query_length);value("VORAMNIA: MOROS DENSITY ",d.moros.density);log("VORAMNIA: INPUT APPLIED\\r\\n");')
+    patch("src/kernel.c"," if(ch){if(!desktop_note_char"," if(d.moros_open){if(ch)moros_ui_char(&d.moros,ch,d.w,d.h,0,0);\n#ifdef MOROS_VM_PREFS\n else if(a==SAVE&&d.moros.view==MV_SETTINGS&&disk)moros_ui_save_preferences(&d.moros,&pref_io);\n#endif\n else desktop_action(&d,a);}\n else if(ch){if(!desktop_note_char")
+    patch("src/kernel.c",'log("VORAMNIA: INPUT APPLIED\\r\\n");','value("VORAMNIA: MOROS OPEN ",d.moros_open);value("VORAMNIA: MOROS VIEW ",d.moros.view);value("VORAMNIA: MOROS QUERY LENGTH ",d.moros.query_length);value("VORAMNIA: MOROS DENSITY ",d.moros.density);value("VORAMNIA: MOROS PREF STATUS ",d.moros.pref_status);value("VORAMNIA: MOROS PREF GENERATION ",d.moros.pref_generation);log("VORAMNIA: INPUT APPLIED\\r\\n");')
     patch("src/graphics.c",'text(w-SETTINGS_BUTTON_W-NOTES_BUTTON_W+8,12,"NOTES",2,0xe5e8f6);','text(w-SETTINGS_BUTTON_W-NOTES_BUTTON_W+8,12,"NOTES",2,0xe5e8f6);rect(w-SETTINGS_BUTTON_W-NOTES_BUTTON_W-104,4,100,32,0x292542);text(w-SETTINGS_BUTTON_W-NOTES_BUTTON_W-94,12,"MOROS",2,0x80d9e9);')
     patch("src/graphics.c","if(d->notes_open)notes_draw(d);if(d->mouse_visible)","if(d->notes_open)notes_draw(d);if(d->moros_open){const moros_painter p={rect,text};moros_ui_draw(&d->moros,w,h,&p);}if(d->mouse_visible)")
     patch("src/graphics.c","if(old->w!=d->w||old->h!=d->h){draw_desktop","if(old->w!=d->w||old->h!=d->h||old->moros_open!=d->moros_open||(d->moros_open&&old->moros.revision!=d->moros.revision)){draw_desktop")
-    patch("Makefile","SOURCES := boot desktop graphics","SOURCES := moros_native moros_catalog moros_ui boot desktop graphics")
+    patch("src/virtio_state.c","return ((s>=1&&s<=4)||s==6)&&operation(1,s,(void*)p);",'''#ifdef MOROS_VM_PREFS
+ if(s==1032u||s==1033u)return operation(1,s,(void*)p);
+#endif
+ return ((s>=1&&s<=4)||s==6)&&operation(1,s,(void*)p);'''.replace("#ifdef","\n#ifdef"))
+    patch("Makefile","SOURCES := boot desktop graphics","SOURCES := moros_native moros_catalog moros_prefs moros_ui boot desktop graphics")
+    patch("Makefile","CFLAGS += -DVORAMNIA_VM_STORAGE","CFLAGS += -DVORAMNIA_VM_STORAGE\nifeq ($(MOROS_VM_PREFS),1)\nCFLAGS += -DMOROS_VM_PREFS\nendif")
+    patch("Makefile",'\"$(VM_STORAGE)\" > build/.mode.new','\"$(VM_STORAGE):$(MOROS_VM_PREFS)\" > build/.mode.new')
     # All host targets that link desktop must link the two new modules.
-    f=root/"Makefile";changes[f]=changes[f].replace("src/desktop.c","src/desktop.c src/moros_native.c src/moros_catalog.c src/moros_ui.c")
-    for name in ("moros_native.h","moros_native.c","moros_catalog.h","moros_catalog.c","moros_ui.h","moros_ui.c"):
+    f=root/"Makefile";changes[f]=changes[f].replace("src/desktop.c","src/desktop.c src/moros_native.c src/moros_catalog.c src/moros_prefs.c src/moros_ui.c")
+    for name in ("moros_native.h","moros_native.c","moros_catalog.h","moros_catalog.c","moros_prefs.h","moros_prefs.c","moros_ui.h","moros_ui.c"):
         dest=root/"src"/name
         if dest.exists():raise ValueError("Refusing to overwrite "+name)
         changes[dest]=(HERE/name).read_text(encoding="utf-8")

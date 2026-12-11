@@ -42,3 +42,6 @@ The native C catalog now owns validated copies of game metadata using caller-sup
 
 ## Native visual parity checkpoint
 The native UI is the product of record. Responsive game cards, compact list, column selection, cosmic artwork, expansive window mode, and request activity now run entirely through Voramnia's own painter and input callbacks. Native settings remain session-only. Downloads are explicitly unavailable until the OS provides that service. The test suite captures a 2560x1440 framebuffer reference with synthetic catalog records, separately from actual guest boot evidence. No production source or user data is imported.
+
+## Native preference persistence review
+Moros now has a freestanding dual-slot preference journal for density, columns, artwork and window size. Explicit F2 saving and reload are wired into the disposable Voramnia VM review build. The ordinary storage-disabled build remains unchanged in its disk permissions. Production persistence awaits Lilly's storage allocation review. CI exercises two isolated cold boots and checks unrelated disk bytes remain unchanged.

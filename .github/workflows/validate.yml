@@ -16,8 +16,11 @@ jobs:
           cc -std=c11 -ffreestanding -fno-builtin -Wall -Wextra -Werror -c native/moros_catalog.c -o /tmp/moros_catalog.o
           cc -std=c11 -Wall -Wextra -Werror -fsanitize=undefined native/moros_catalog.c native/moros_native.c native/test_catalog.c -o /tmp/moros-catalog-test
           /tmp/moros-catalog-test
+          cc -std=c11 -ffreestanding -fno-builtin -Wall -Wextra -Werror -c native/moros_prefs.c -o /tmp/moros_prefs.o
+          cc -std=c11 -Wall -Wextra -Werror -fsanitize=undefined native/moros_prefs.c native/test_prefs.c -o /tmp/moros-prefs-test
+          /tmp/moros-prefs-test
           cc -std=c11 -ffreestanding -fno-builtin -Wall -Wextra -Werror -c native/moros_ui.c -o /tmp/moros_ui.o
-          cc -std=c11 -Wall -Wextra -Werror -fsanitize=undefined native/moros_native.c native/moros_catalog.c native/moros_ui.c native/test_ui.c -o /tmp/moros-ui-test
+          cc -std=c11 -Wall -Wextra -Werror -fsanitize=undefined native/moros_native.c native/moros_catalog.c native/moros_prefs.c native/moros_ui.c native/test_ui.c -o /tmp/moros-ui-test
           /tmp/moros-ui-test
       - run: |
           xvfb-run -a python3 - <<'PY'
@@ -98,7 +101,7 @@ jobs:
       - name: Build native OS image and verify real desktop integration
         run: |
           make -C /tmp/voramnia-review VM_STORAGE=0 all
-          cc -std=c11 -Wall -Wextra -Werror -fsanitize=undefined -I/tmp/voramnia-review/src native/test_voramnia.c /tmp/voramnia-review/src/{desktop,graphics,input,moros_native,moros_catalog,moros_ui}.c -o /tmp/moros-voramnia-test
+          cc -std=c11 -Wall -Wextra -Werror -fsanitize=undefined -I/tmp/voramnia-review/src native/test_voramnia.c /tmp/voramnia-review/src/{desktop,graphics,input,moros_native,moros_catalog,moros_prefs,moros_ui}.c -o /tmp/moros-voramnia-test
           /tmp/moros-voramnia-test
           mkdir -p native-evidence
           mv moros-native-1440p-fixture.ppm native-evidence/
@@ -106,6 +109,11 @@ jobs:
 
       - name: Boot Voramnia and interact with native Moros
         run: python3 native/boot_voramnia.py /tmp/voramnia-review --out native-evidence
+      - name: Prove preference persistence over two cold boots
+        run: |
+          make -C /tmp/voramnia-review VM_STORAGE=1 MOROS_VM_PREFS=1 all
+          python3 native/boot_voramnia.py /tmp/voramnia-review --out native-evidence/prefs-write --prefs write --state /tmp/moros-state.img
+          python3 native/boot_voramnia.py /tmp/voramnia-review --out native-evidence/prefs-restore --prefs restore --state /tmp/moros-state.img
       - uses: actions/upload-artifact@v4
         if: always()
         with:

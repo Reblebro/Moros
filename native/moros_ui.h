@@ -1,17 +1,21 @@
 #ifndef MOROS_UI_H
 #define MOROS_UI_H
 #include "moros_catalog.h"
+#include "moros_prefs.h"
 /* Built-in Voramnia surface, no toolkit, heap, filesystem or OS calls.
  * Catalog memory is owned by the host and must remain valid until rebound. */
 enum moros_view { MV_HOME, MV_LIBRARY, MV_ACCOUNTS, MV_EMULATION, MV_SETTINGS, MV_DOWNLOADS, MV_COUNT };
 enum moros_key { MK_NEXT, MK_PREV, MK_UP, MK_DOWN, MK_LEFT, MK_RIGHT, MK_ENTER, MK_ESCAPE };
 enum moros_status { MS_IDLE, MS_NO_GAME, MS_RUNTIME_UNAVAILABLE, MS_REQUEST_REJECTED, MS_REQUEST_ACCEPTED };
+enum moros_pref_status { MPS_VOLATILE, MPS_READY, MPS_DIRTY, MPS_SAVED, MPS_ERROR };
 typedef struct {
     moros_catalog *catalog;
     const moros_game *games;
     size_t count, selected;
     unsigned view, filter, revision, density, status;
     unsigned columns, art, expansive;
+    unsigned pref_status, pref_storage;
+    uint64_t pref_generation;
     size_t launch_attempts, launch_accepted;
     int source;
     unsigned query_length;
@@ -25,6 +29,8 @@ typedef struct {
  * No callback is installed by the current Voramnia review adapter. */
 typedef int (*moros_dispatch)(void*,const moros_game*,const moros_launch_request*);
 void moros_ui_init(moros_ui*);
+void moros_ui_load_preferences(moros_ui*,const moros_pref_io*);
+void moros_ui_save_preferences(moros_ui*,const moros_pref_io*);
 void moros_ui_bind(moros_ui*,const moros_game*,size_t);
 void moros_ui_bind_catalog(moros_ui*,moros_catalog*);
 void moros_ui_refresh_catalog(moros_ui*);

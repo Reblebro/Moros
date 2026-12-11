@@ -27,8 +27,28 @@ static void reset_selection(moros_ui*u){u->selected=0;u->status=MS_IDLE;}
 void moros_ui_init(moros_ui*u){
     if(!u)return;
     u->catalog=0;u->games=0;u->count=0;u->selected=0;u->view=MV_HOME;u->filter=MOROS_ALL;
-    u->revision=1;u->density=0;u->columns=0;u->art=1;u->expansive=1;u->launch_attempts=0;u->launch_accepted=0;u->status=MS_IDLE;u->source=-1;u->query_length=0;
+    u->revision=1;u->density=0;u->columns=0;u->art=1;u->expansive=1;u->launch_attempts=0;u->launch_accepted=0;u->pref_status=MPS_VOLATILE;u->pref_storage=0;u->pref_generation=0;u->status=MS_IDLE;u->source=-1;u->query_length=0;
     for(unsigned i=0;i<sizeof u->query;i++)u->query[i]=0;
+}
+static void preference_changed(moros_ui*u){
+    u->pref_status=u->pref_storage?MPS_DIRTY:MPS_VOLATILE;
+    bump(u);
+}
+void moros_ui_load_preferences(moros_ui*u,const moros_pref_io*io){
+    if(!u||!io)return;
+    moros_preferences pref;uint64_t gen=0;
+    int result=moros_prefs_load(io,&pref,&gen);
+    u->pref_storage=result>=0;u->pref_status=result<0?MPS_ERROR:result?MPS_SAVED:MPS_READY;
+    if(result==1){u->density=pref.density;u->columns=pref.columns;u->art=pref.art;u->expansive=pref.expansive;u->pref_generation=gen;}
+    bump(u);
+}
+void moros_ui_save_preferences(moros_ui*u,const moros_pref_io*io){
+    if(!u||!io||!u->pref_storage)return;
+    moros_preferences pref={u->density,u->columns,u->art,u->expansive};
+    uint64_t gen=0;
+    if(moros_prefs_save(io,&pref,&gen)==1){u->pref_generation=gen;u->pref_status=MPS_SAVED;}
+    else u->pref_status=MPS_ERROR;
+    bump(u);
 }
 void moros_ui_bind(moros_ui*u,const moros_game*g,size_t n){
     if(!u)return;
@@ -78,7 +98,7 @@ int moros_ui_key(moros_ui*u,enum moros_key key,int w,int h,moros_dispatch send,v
     if(key==MK_ESCAPE)return 1;
     if(key==MK_NEXT||key==MK_PREV){set_view(u,(u->view+MV_COUNT+(key==MK_NEXT?1u:MV_COUNT-1u))%MV_COUNT);return 0;}
     if(u->view==MV_SETTINGS&&(key==MK_ENTER||key==MK_LEFT||key==MK_RIGHT)){
-        u->density=!u->density;bump(u);return 0;
+        u->density=!u->density;preference_changed(u);return 0;
     }
     if(!catalog_view(u))return 0;
     if(key==MK_ENTER){activate(u,send,ctx);return 0;}
@@ -114,7 +134,7 @@ int moros_ui_click(moros_ui*u,int w,int h,int x,int y,moros_dispatch send,void*c
         else if(hit(x,y,l.bx,l.y+200,180,34))u->art=!u->art;
         else if(hit(x,y,l.bx,l.y+250,180,34))u->expansive=!u->expansive;
         else return 0;
-        reset_selection(u);bump(u);return 0;
+        reset_selection(u);preference_changed(u);return 0;
     }
     if(!catalog_view(u))return 0;
     if(hit(x,y,l.bx,l.y+82,100,28)){u->filter=(u->filter+1)%4;reset_selection(u);bump(u);return 0;}
@@ -241,7 +261,8 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
         textfit(p,l.bx+192,l.y+163,"RESPONSIVE CARD GRID",1,l.bw-196,DIM);
         button(p,l.bx,l.y+200,180,34,u->art?"SPACE ART ON":"SPACE ART OFF",1);
         button(p,l.bx,l.y+250,180,34,u->expansive?"EXPANSIVE WINDOW":"COMPACT WINDOW",1);
-        textfit(p,l.bx,l.y+l.h-34,"SESSION SETTINGS / DESKTOP ICON SIZE BELONGS TO VORAMNIA",1,l.bw,ACCENT);return;
+        const char*pref_state[]={"SESSION ONLY / STORAGE UNAVAILABLE","F2 SAVE PREFERENCES","UNSAVED / F2 SAVE","PREFERENCES SAVED","PREFERENCE STORAGE ERROR"};
+        textfit(p,l.bx,l.y+l.h-34,pref_state[u->pref_status],1,l.bw,ACCENT);return;
     }
     if(u->view==MV_DOWNLOADS){
         rounded(p,l.bx,l.y+94,l.bw,104,PANEL);
