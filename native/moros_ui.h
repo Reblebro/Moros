@@ -8,7 +8,7 @@ enum moros_view { MV_HOME, MV_LIBRARY, MV_ACCOUNTS, MV_EMULATION, MV_SETTINGS, M
 enum moros_key { MK_NEXT, MK_PREV, MK_UP, MK_DOWN, MK_LEFT, MK_RIGHT, MK_ENTER, MK_ESCAPE, MK_FAVORITE, MK_IMPORT, MK_DETAILS };
 enum moros_status { MS_IDLE, MS_NO_GAME, MS_RUNTIME_UNAVAILABLE, MS_REQUEST_REJECTED, MS_REQUEST_ACCEPTED, MS_IMPORT_OK, MS_IMPORT_FAILED, MS_REMOVED };
 enum moros_pref_status { MPS_VOLATILE, MPS_READY, MPS_DIRTY, MPS_SAVED, MPS_ERROR };
-enum moros_modal { MM_NONE, MM_IMPORT, MM_DETAILS, MM_REMOVE };
+enum moros_modal { MM_NONE, MM_IMPORT, MM_DETAILS, MM_REMOVE, MM_STUDIO, MM_STUDIO_CONFIRM };
 /* Immutable provider-owned snapshot of local regular-file candidates.
  * confirm must revalidate the selected file against the current native file
  * service. Entries are metadata only, never executable authorization. */
@@ -24,7 +24,9 @@ typedef struct {
     const moros_game *games;
     size_t count, selected;
     unsigned view, filter, revision, density, status;
-    unsigned columns, art, expansive;
+    unsigned columns, art, expansive, palette, finish, type;
+    moros_preferences studio_original;
+    unsigned studio_row, studio_preset, studio_locks, studio_shuffle;
     unsigned pref_status, pref_storage;
     uint64_t pref_generation, library_generation;
     unsigned library_storage, library_status;
@@ -43,6 +45,7 @@ typedef int (*moros_dispatch)(void*,const moros_game*,const moros_launch_request
 void moros_ui_init(moros_ui*);
 void moros_ui_load_preferences(moros_ui*,const moros_pref_io*);
 void moros_ui_save_preferences(moros_ui*,const moros_pref_io*);
+int moros_ui_request_close(moros_ui*);
 void moros_ui_bind(moros_ui*,const moros_game*,size_t);
 void moros_ui_bind_catalog(moros_ui*,moros_catalog*);
 void moros_ui_refresh_catalog(moros_ui*);

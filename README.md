@@ -51,3 +51,6 @@ A freestanding versioned, dual-bank game catalog snapshot now supports durable m
 
 ## Native game management checkpoint
 Import, game details and confirmation-only metadata removal are implemented in the canonical C interface. The import provider contract requires current file-service verification before catalog registration; the review guest has no provider and says so. Tests exercise both missing-service behavior and explicit synthetic provider acceptance. Removing a record never deletes game files.
+
+## Appearance Studio
+Eight full appearance presets (Cosmic, Bare Bones, Void, Aurora, Blueprint, Porcelain, Ember, Monolith), six independently mixable chunks, lockable shuffle, live draft and unsaved-draft confirmation. Open from Settings with F10. Native C only; saved appearance extends the backward-compatible preference record. The storage-enabled VM is still review-only.

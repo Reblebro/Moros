@@ -2,7 +2,7 @@
 #define MOROS_PREFS_H
 #include <stdint.h>
 #define MOROS_PREF_BLOCK 512u
-typedef struct {unsigned density,columns,art,expansive;} moros_preferences;
+typedef struct {unsigned density,columns,art,expansive,palette,finish,type;} moros_preferences;
 typedef struct {
     void *ctx;
     int (*read)(void*,unsigned,void*);

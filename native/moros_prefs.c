@@ -5,13 +5,13 @@ static void put(unsigned char*p,uint64_t v,unsigned n){for(unsigned i=0;i<n;i++)
 static uint32_t crc(const unsigned char*p,unsigned n){
     uint32_t c=~0u;for(unsigned i=0;i<n;i++){c^=p[i];for(unsigned j=0;j<8;j++)c=(c>>1)^((0u-(c&1u))&0xedb88320u);}return ~c;
 }
-static int valid(const moros_preferences*p){return p&&p->density<=1&&p->columns<=4&&p->art<=1&&p->expansive<=1;}
+static int valid(const moros_preferences*p){return p&&p->density<=1&&p->columns<=4&&p->art<=1&&p->expansive<=1&&p->palette<8&&p->finish<=1&&p->type<=1;}
 static int decode(const unsigned char*p,moros_preferences*out,uint64_t*g){
     unsigned nonzero=0;for(unsigned i=0;i<MOROS_PREF_BLOCK;i++)nonzero|=p[i];if(!nonzero)return 0;
     for(unsigned i=0;i<8;i++)if(p[i]!=magic[i])return -1;
     if(get(p+508,4)!=crc(p,508))return -1;
-    for(unsigned i=20;i<508;i++)if(p[i])return -1;
-    uint64_t gen=get(p+8,8);moros_preferences v={p[16],p[17],p[18],p[19]};
+    for(unsigned i=23;i<508;i++)if(p[i])return -1;
+    uint64_t gen=get(p+8,8);moros_preferences v={p[16],p[17],p[18],p[19],p[20],p[21],p[22]};
     if(!gen||!valid(&v))return -1;
     *out=v;*g=gen;return 1;
 }
@@ -38,7 +38,7 @@ int moros_prefs_save(const moros_pref_io*io,const moros_preferences*p,uint64_t*g
     for(unsigned i=0;i<MOROS_PREF_BLOCK;i++)block[i]=0;
     for(unsigned i=0;i<8;i++)block[i]=magic[i];
     put(block+8,gen+1,8);block[16]=(unsigned char)p->density;block[17]=(unsigned char)p->columns;
-    block[18]=(unsigned char)p->art;block[19]=(unsigned char)p->expansive;put(block+508,crc(block,508),4);
+    block[18]=(unsigned char)p->art;block[19]=(unsigned char)p->expansive;block[20]=(unsigned char)p->palette;block[21]=(unsigned char)p->finish;block[22]=(unsigned char)p->type;put(block+508,crc(block,508),4);
     unsigned target=slot^1u;
     if(!io->write(io->ctx,target,block)||!io->flush(io->ctx)||!io->read(io->ctx,target,check))return -1;
     for(unsigned i=0;i<MOROS_PREF_BLOCK;i++)if(block[i]!=check[i])return -1;

@@ -81,4 +81,19 @@ int main(void){
     moros_ui_key(&u,MK_ESCAPE,W,H,0,0);assert(!u.modal&&cat.count==1);
     moros_ui_key(&u,MK_DETAILS,W,H,0,0);moros_ui_key(&u,MK_ENTER,W,H,0,0);
     moros_ui_key(&u,MK_ENTER,W,H,0,0);assert(!u.modal&&!cat.count&&u.status==MS_REMOVED);
+    moros_ui_init(&u);u.view=MV_SETTINGS;
+    moros_ui_key(&u,MK_IMPORT,W,H,0,0);assert(u.modal==MM_STUDIO);
+    moros_ui_key(&u,MK_RIGHT,W,H,0,0);assert(u.palette==1&&u.density==1&&u.finish==1);
+    moros_ui_draw(&u,W,H,&p);
+    moros_ui_key(&u,MK_DOWN,W,H,0,0);moros_ui_key(&u,MK_RIGHT,W,H,0,0);
+    assert(u.palette==2&&u.density==1&&u.finish==1);
+    moros_ui_key(&u,MK_FAVORITE,W,H,0,0);
+    moros_ui_key(&u,MK_IMPORT,W,H,0,0);assert(u.palette==2);
+    assert(!moros_ui_request_close(&u)&&u.modal==MM_STUDIO_CONFIRM);
+    moros_ui_draw(&u,W,H,&p);
+    moros_ui_key(&u,MK_LEFT,W,H,0,0);assert(!u.modal&&u.palette==0&&u.density==0&&u.finish==0);
+    moros_ui_key(&u,MK_IMPORT,W,H,0,0);
+    for(unsigned i=0;i<8;i++){moros_ui_key(&u,MK_RIGHT,W,H,0,0);moros_ui_draw(&u,W,H,&p);}
+    moros_ui_key(&u,MK_RIGHT,W,H,0,0);
+    moros_ui_key(&u,MK_ENTER,W,H,0,0);assert(!u.modal&&u.palette==1);
 }
