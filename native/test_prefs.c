@@ -20,4 +20,19 @@ int main(void){
     d.fail=1;assert(moros_prefs_load(&io,&b,&g)==-1);d.fail=0;
     memcpy(d.blocks[0],d.blocks[1],512);assert(moros_prefs_load(&io,&b,&g)==-1);
     d.blocks[0][0]=0;d.blocks[1][0]=0;assert(moros_prefs_load(&io,&b,&g)==-1);
+    disk e={0};io.ctx=&e;moros_profiles profiles,restored;moros_profiles_init(&profiles);
+    a.columns=2;
+    assert(!moros_profile_set(&profiles,0,"   ",&a));
+    assert(moros_profile_set(&profiles,0,"My Void",&a));
+    assert(moros_profile_set(&profiles,5,"Second",&a));
+    assert(moros_prefs_save_all(&io,&a,&profiles,&g)==1&&g==1);
+    assert(moros_prefs_load_all(&io,&b,&restored,&g)==1&&restored.slot[0].used&&restored.slot[5].used);
+    assert(!strcmp(restored.slot[0].name,"My Void")&&restored.slot[0].appearance.palette==2);
+    a.palette=4;assert(moros_prefs_save(&io,&a,&g)==1&&g==2);
+    assert(moros_prefs_load_all(&io,&b,&restored,&g)==1&&b.palette==4&&restored.slot[0].appearance.palette==2);
+    assert(moros_profile_remove(&restored,0));
+    assert(moros_prefs_save_all(&io,&a,&restored,&g)==1&&g==3);
+    assert(moros_prefs_load_all(&io,&b,&profiles,&g)==1&&!profiles.slot[0].used&&profiles.slot[5].used);
+    e.blocks[0][25]^=1;
+    assert(moros_prefs_load_all(&io,&b,&profiles,&g)==1&&g==2&&profiles.slot[0].used);
 }

@@ -70,6 +70,8 @@ void moros_ui_init(moros_ui*u){
     u->imports=0;u->import_count=0;u->import_selected=0;u->detail_index=0;u->modal=MM_NONE;u->modal_status=0;u->import_confirm=0;u->import_ctx=0;
     u->catalog=0;u->games=0;u->count=0;u->selected=0;u->view=MV_HOME;u->filter=MOROS_ALL;
     u->revision=1;u->density=0;u->columns=0;u->art=1;u->expansive=1;u->palette=0;u->finish=0;u->type=0;u->studio_original=current(u);u->studio_row=0;u->studio_preset=0;u->studio_locks=0;u->studio_shuffle=0;u->launch_attempts=0;u->launch_accepted=0;u->pref_status=MPS_VOLATILE;u->pref_storage=0;u->pref_generation=0;u->library_generation=0;u->library_storage=0;u->library_status=MPS_VOLATILE;u->status=MS_IDLE;u->source=-1;u->query_length=0;
+    moros_profiles_init(&u->profiles);u->profile_selected=0;u->profile_length=0;
+    for(unsigned i=0;i<sizeof u->profile_name;i++)u->profile_name[i]=0;
     for(unsigned i=0;i<sizeof u->query;i++)u->query[i]=0;
 }
 static void preference_changed(moros_ui*u){
@@ -79,16 +81,16 @@ static void preference_changed(moros_ui*u){
 void moros_ui_load_preferences(moros_ui*u,const moros_pref_io*io){
     if(!u||!io)return;
     moros_preferences pref;uint64_t gen=0;
-    int result=moros_prefs_load(io,&pref,&gen);
+    int result=moros_prefs_load_all(io,&pref,&u->profiles,&gen);
     u->pref_storage=result>=0;u->pref_status=result<0?MPS_ERROR:result?MPS_SAVED:MPS_READY;
     if(result==1){assign(u,pref);u->pref_generation=gen;}
     bump(u);
 }
 void moros_ui_save_preferences(moros_ui*u,const moros_pref_io*io){
-    if(!u||!io||!u->pref_storage||u->modal==MM_STUDIO||u->modal==MM_STUDIO_CONFIRM)return;
+    if(!u||!io||!u->pref_storage||u->modal==MM_STUDIO||u->modal==MM_STUDIO_CONFIRM||u->modal==MM_PROFILE_NAME||u->modal==MM_PROFILE_DELETE)return;
     moros_preferences pref=current(u);
     uint64_t gen=0;
-    if(moros_prefs_save(io,&pref,&gen)==1){u->pref_generation=gen;u->pref_status=MPS_SAVED;}
+    if(moros_prefs_save_all(io,&pref,&u->profiles,&gen)==1){u->pref_generation=gen;u->pref_status=MPS_SAVED;}
     else u->pref_status=MPS_ERROR;
     bump(u);
 }
@@ -146,6 +148,30 @@ static void changed_library(moros_ui*u){
     u->library_status=u->library_storage?MPS_DIRTY:MPS_VOLATILE;
 }
 static void close_modal(moros_ui*u){u->modal=MM_NONE;u->modal_status=0;bump(u);}
+static void profiles_open(moros_ui*u){u->modal=MM_PROFILES;u->modal_status=0;bump(u);}
+static void profile_edit(moros_ui*u){
+    const moros_profile*s=u->profiles.slot+u->profile_selected;
+    u->profile_length=0;
+    for(unsigned i=0;i<MOROS_PROFILE_NAME;i++){
+        u->profile_name[i]=s->used?s->name[i]:0;
+        if(u->profile_name[i])u->profile_length++;
+    }
+    u->modal=MM_PROFILE_NAME;u->modal_status=0;bump(u);
+}
+static void profile_store(moros_ui*u){
+    moros_preferences a=current(u);
+    if(!moros_profile_set(&u->profiles,u->profile_selected,u->profile_name,&a)){u->modal_status=1;bump(u);return;}
+    profiles_open(u);preference_changed(u);
+}
+static void profile_load(moros_ui*u){
+    const moros_profile*s=u->profiles.slot+u->profile_selected;
+    if(!s->used){u->modal_status=1;bump(u);return;}
+    assign(u,s->appearance);profiles_open(u);preference_changed(u);
+}
+static void profile_delete(moros_ui*u){
+    if(moros_profile_remove(&u->profiles,u->profile_selected))preference_changed(u);
+    profiles_open(u);
+}
 static void open_studio(moros_ui*u){
     u->studio_original=current(u);u->studio_row=0;u->studio_preset=chunk_match(u,0)%8;
     u->modal=MM_STUDIO;u->modal_status=0;bump(u);
@@ -161,6 +187,7 @@ static void studio_close(moros_ui*u){
 }
 int moros_ui_request_close(moros_ui*u){
     if(!u)return 1;
+    if(u->modal==MM_PROFILE_NAME||u->modal==MM_PROFILE_DELETE){profiles_open(u);return 0;}
     if(u->modal==MM_STUDIO){studio_close(u);return 0;}
     if(u->modal==MM_STUDIO_CONFIRM){u->modal=MM_STUDIO;bump(u);return 0;}
     return 1;
@@ -220,6 +247,22 @@ static void activate(moros_ui*u,moros_dispatch send,void*ctx){
 }
 int moros_ui_key(moros_ui*u,enum moros_key key,int w,int h,moros_dispatch send,void*ctx){
     if(!u)return 0;
+    if(u->modal==MM_PROFILE_NAME){
+        if(key==MK_ENTER)profile_store(u);else if(key==MK_ESCAPE)profiles_open(u);
+        return 0;
+    }
+    if(u->modal==MM_PROFILE_DELETE){
+        if(key==MK_ENTER)profile_delete(u);else if(key==MK_ESCAPE)profiles_open(u);
+        return 0;
+    }
+    if(u->modal==MM_PROFILES){
+        if(key==MK_ESCAPE)close_modal(u);
+        else if(key==MK_ENTER)profile_load(u);
+        else if(key==MK_FAVORITE)profile_edit(u);
+        else if(key==MK_IMPORT&&u->profiles.slot[u->profile_selected].used){u->modal=MM_PROFILE_DELETE;bump(u);}
+        else if(key==MK_UP||key==MK_DOWN){u->profile_selected=(u->profile_selected+MOROS_PROFILE_COUNT+(key==MK_DOWN?1u:MOROS_PROFILE_COUNT-1u))%MOROS_PROFILE_COUNT;u->modal_status=0;bump(u);}
+        return 0;
+    }
     if(u->modal==MM_STUDIO_CONFIRM){if(key==MK_ENTER)studio_apply(u);else if(key==MK_LEFT)studio_discard(u);else if(key==MK_ESCAPE){u->modal=MM_STUDIO;bump(u);}return 0;}
     if(u->modal==MM_STUDIO){
         if(key==MK_ESCAPE)studio_close(u);
@@ -244,6 +287,7 @@ int moros_ui_key(moros_ui*u,enum moros_key key,int w,int h,moros_dispatch send,v
     }
     if(key==MK_ESCAPE)return 1;
     if(key==MK_NEXT||key==MK_PREV){set_view(u,(u->view+MV_COUNT+(key==MK_NEXT?1u:MV_COUNT-1u))%MV_COUNT);return 0;}
+    if(u->view==MV_SETTINGS&&key==MK_DETAILS){profiles_open(u);return 0;}
     if(u->view==MV_SETTINGS&&key==MK_IMPORT){open_studio(u);return 0;}
     if(u->view==MV_SETTINGS&&(key==MK_ENTER||key==MK_LEFT||key==MK_RIGHT)){
         u->density=!u->density;preference_changed(u);return 0;
@@ -267,6 +311,12 @@ int moros_ui_key(moros_ui*u,enum moros_key key,int w,int h,moros_dispatch send,v
 void moros_ui_char(moros_ui*u,unsigned char c,int w,int h,moros_dispatch send,void*ctx){
     if(!u)return;
     if(c=='\n'){moros_ui_key(u,MK_ENTER,w,h,send,ctx);return;}
+    if(u->modal==MM_PROFILE_NAME){
+        if(c==8&&u->profile_length)u->profile_length--;
+        else if(c>=32&&c<=126&&u->profile_length+1<MOROS_PROFILE_NAME)u->profile_name[u->profile_length++]=(char)c;
+        else return;
+        u->profile_name[u->profile_length]=0;u->modal_status=0;bump(u);return;
+    }
     if(u->modal!=MM_NONE||!catalog_view(u))return;
     if(c==8){if(!u->query_length)return;u->query_length--;}
     else if(c>=32&&c<=126&&u->query_length<sizeof u->query-1){u->query[u->query_length++]=(char)c;}
@@ -277,6 +327,20 @@ static int hit(int x,int y,int a,int b,int w,int h){return x>=a&&x<a+w&&y>=b&&y<
 int moros_ui_click(moros_ui*u,int w,int h,int x,int y,moros_dispatch send,void*ctx){
     if(!u)return 0;
     layout l=measure(w,h,u);
+    if(u->modal==MM_PROFILES||u->modal==MM_PROFILE_NAME||u->modal==MM_PROFILE_DELETE){
+        int mx=l.bx,my=l.y+90,mw=l.bw,mh=l.h-104,by=my+mh-36;
+        if(u->modal==MM_PROFILES){
+            if(hit(x,y,mx+12,by,84,24))profile_load(u);
+            else if(hit(x,y,mx+100,by,84,24))profile_edit(u);
+            else if(hit(x,y,mx+188,by,84,24)&&u->profiles.slot[u->profile_selected].used){u->modal=MM_PROFILE_DELETE;bump(u);}
+            else if(hit(x,y,mx+mw-86,by,74,24))close_modal(u);
+            else if(hit(x,y,mx+12,my+42,mw-24,6*24)){u->profile_selected=(unsigned)((y-my-42)/24);u->modal_status=0;bump(u);}
+        }else{
+            if(hit(x,y,mx+12,by,120,24)){if(u->modal==MM_PROFILE_NAME)profile_store(u);else profile_delete(u);}
+            else if(hit(x,y,mx+mw-86,by,74,24))profiles_open(u);
+        }
+        return 0;
+    }
     if(u->modal==MM_STUDIO||u->modal==MM_STUDIO_CONFIRM){
         int mx=l.bx,my=l.y+90,mw=l.bw,mh=l.h-104,by=my+mh-36;
         if(u->modal==MM_STUDIO_CONFIRM){
@@ -312,6 +376,7 @@ int moros_ui_click(moros_ui*u,int w,int h,int x,int y,moros_dispatch send,void*c
     for(unsigned i=0;i<MV_COUNT;i++)if(hit(x,y,l.x+10,l.y+74+(int)i*43,120,35)){set_view(u,i);return 0;}
     if(u->view==MV_SETTINGS){
         if(hit(x,y,l.x+10,l.y+l.h-48,120,26)){open_studio(u);return 0;}
+        if(hit(x,y,l.bx+192,l.y+100,180,34)){profiles_open(u);return 0;}
         if(hit(x,y,l.bx,l.y+100,180,34))u->density=!u->density;
         else if(hit(x,y,l.bx,l.y+150,180,34))u->columns=(u->columns+1)%5;
         else if(hit(x,y,l.bx,l.y+200,180,34))u->art=!u->art;
@@ -458,6 +523,33 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
     else if(u->view==MV_SETTINGS)button(p,theme,l.x+10,l.y+l.h-48,120,26,"STUDIO F10",1);
     else p->text(l.x+18,l.y+l.h-34,"NATIVE PREVIEW",1,DIM);
     p->text(l.bx,l.y+64,views[u->view],theme->large?3:2,INK);
+    if(u->modal==MM_PROFILES||u->modal==MM_PROFILE_NAME||u->modal==MM_PROFILE_DELETE){
+        int x=l.bx,y=l.y+90,w=l.bw,h=l.h-104,by=y+h-36;
+        rounded(p,theme,x,y,w,h,EDGE);rounded(p,theme,x+1,y+1,w-2,h-2,BG);
+        textfit(p,x+12,y+10,u->modal==MM_PROFILES?"PERSONAL PROFILES":u->modal==MM_PROFILE_NAME?"NAME YOUR PROFILE":"DELETE PROFILE?",2,w-24,INK);
+        if(u->modal==MM_PROFILES){
+            textfit(p,x+12,y+30,"ENTER LOAD / F9 STORE / F10 DELETE / F2 SAVE",1,w-24,DIM);
+            for(unsigned i=0;i<MOROS_PROFILE_COUNT;i++){
+                int py=y+42+(int)i*24;const moros_profile*s=u->profiles.slot+i;
+                rounded(p,theme,x+12,py,w-24,21,i==u->profile_selected?ACTIVE:PANEL);
+                num(p,x+20,py+7,i+1,INK);
+                textfit(p,x+38,py+7,s->used?s->name:"EMPTY SLOT",1,w-152,INK);
+                if(s->used){const moros_style*a=palettes+s->appearance.palette; p->rect(x+w-100,py+4,24,13,a->bg);p->rect(x+w-72,py+4,24,13,a->panel);p->rect(x+w-44,py+4,24,13,a->accent);}
+            }
+            if(u->modal_status)textfit(p,x+12,y+h-54,"SLOT IS EMPTY",1,w-24,ACCENT);
+            button(p,theme,x+12,by,84,24,"LOAD",1);button(p,theme,x+100,by,84,24,"STORE",0);button(p,theme,x+188,by,84,24,"DELETE",0);button(p,theme,x+w-86,by,74,24,"CLOSE",0);
+        }else{
+            textfit(p,x+12,y+48,u->modal==MM_PROFILE_DELETE?"REMOVE THE SELECTED SAVED APPEARANCE?":u->profiles.slot[u->profile_selected].used?"REPLACE THE SELECTED PROFILE WITH CURRENT STYLE?":"STORE CURRENT STYLE IN THIS SLOT?",1,w-24,DIM);
+            if(u->modal==MM_PROFILE_NAME){
+                rounded(p,theme,x+12,y+74,w-24,32,PANEL);
+                textfit(p,x+20,y+85,u->profile_name,1,w-40,INK);
+                textfit(p,x+12,y+120,u->modal_status?"ENTER A NONEMPTY NAME":"TYPE UP TO 23 CHARACTERS / ENTER CONFIRMS",1,w-24,ACCENT);
+            }else textfit(p,x+12,y+85,u->profiles.slot[u->profile_selected].name,2,w-24,INK);
+            button(p,theme,x+12,by,120,24,u->modal==MM_PROFILE_NAME?"STORE PROFILE":"CONFIRM DELETE",1);
+            button(p,theme,x+w-86,by,74,24,"CANCEL",0);
+        }
+        return;
+    }
     if(u->modal==MM_STUDIO||u->modal==MM_STUDIO_CONFIRM){
         int x=l.bx,y=l.y+90,w=l.bw,h=l.h-104,by=y+h-36;
         rounded(p,theme,x,y,w,h,EDGE);rounded(p,theme,x+1,y+1,w-2,h-2,BG);
@@ -503,6 +595,7 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
     if(u->view==MV_SETTINGS){
         p->text(l.bx,l.y+88,"LIBRARY DENSITY",1,DIM);
         button(p,theme,l.bx,l.y+100,180,34,u->density?"COMPACT":"COMFORTABLE",1);
+        button(p,theme,l.bx+192,l.y+100,180,34,"PROFILES F11",1);
         const char*cols[]={"AUTO COLUMNS","ONE COLUMN","TWO COLUMNS","THREE COLUMNS","FOUR COLUMNS"};
         button(p,theme,l.bx,l.y+150,180,34,cols[u->columns],1);
         textfit(p,l.bx+192,l.y+163,"RESPONSIVE CARD GRID",1,l.bw-196,DIM);

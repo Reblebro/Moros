@@ -54,3 +54,6 @@ Import, game details and confirmation-only metadata removal are implemented in t
 
 ## Appearance Studio
 Eight full appearance presets (Cosmic, Bare Bones, Void, Aurora, Blueprint, Porcelain, Ember, Monolith), six independently mixable chunks, lockable shuffle, live draft and unsaved-draft confirmation. Open from Settings with F10. Native C only; saved appearance extends the backward-compatible preference record. The storage-enabled VM is still review-only.
+
+## Personal appearance profiles
+Six named, reusable appearance slots with native swatch previews, load, explicit store/replace and confirmed delete. F11 in Settings opens the manager; F2 persists the entire profile bank together with active appearance on the review VM. No new disk sectors or Linux dependencies.
