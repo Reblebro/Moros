@@ -90,7 +90,26 @@ def main():
                     ("esc",0,4,0,1,"closed"),
                 ]
                 if a.prefs=="write":
-                    sequence.insert(-1,("f2",1,4,0,1,"saved"))
+                    sequence[-2:-1]=[
+                        ("f10",1,4,0,0,"studio"),
+                        ("right",1,4,0,1,"bare-bones"),
+                        ("down",1,4,0,1,"palette-row"),
+                        ("right",1,4,0,1,"mixed-void"),
+                        ("ret",1,4,0,1,"studio-applied"),
+                        ("f2",1,4,0,1,"saved"),
+                    ]
+                elif not mode:
+                    sequence[-2:-1]=[
+                        ("f10",1,4,0,0,"studio"),
+                        ("right",1,4,0,1,"bare-bones"),
+                        ("down",1,4,0,1,"palette-row"),
+                        ("right",1,4,0,1,"mixed-void"),
+                        ("f8",1,4,0,1,"studio-confirm"),
+                        ("esc",1,4,0,1,"studio-resumed"),
+                        ("esc",1,4,0,1,"studio-confirm-again"),
+                        ("left",1,4,0,0,"studio-discarded"),
+                        ("ret",1,4,0,1,"compact"),
+                    ]
                 elif a.prefs=="restore":
                     sequence=[("f8",1,0,0,1,"home"),("tab",1,1,0,1,"library"),("tab",1,2,0,1,"accounts"),("tab",1,3,0,1,"emulation"),("tab",1,4,0,1,"settings"),("esc",0,4,0,1,"closed")]
                 if a.library:
@@ -112,7 +131,12 @@ def main():
                         status=2 if name=="favorite" else 3
                         got=tuple(gate.last_value(data,k) for k in ("MOROS LIBRARY COUNT","MOROS FIRST FAVORITE","MOROS LIBRARY GENERATION","MOROS LIBRARY STATUS"))
                         if got!=(1,favorite,generation,status):raise RuntimeError("Wrong library persistence receipt: "+str(got))
-                    if gate.last_value(data,"MOROS MODAL")!=(1 if name=="import-unavailable" else 0):raise RuntimeError("Unexpected native dialog state")
+                    modal_expected=1 if name=="import-unavailable" else 4 if name in ("studio","bare-bones","palette-row","mixed-void","studio-resumed") else 5 if name in ("studio-confirm","studio-confirm-again") else 0
+                    if gate.last_value(data,"MOROS MODAL")!=modal_expected:raise RuntimeError("Unexpected native dialog state")
+                    expected_palette=2 if a.prefs=="restore" or name in ("mixed-void","studio-confirm","studio-resumed","studio-confirm-again","studio-applied","saved") or (a.prefs=="write" and name=="closed") else 1 if name in ("bare-bones","palette-row") else 0
+                    expected_finish=int(expected_palette!=0)
+                    if (gate.last_value(data,"MOROS PALETTE"),gate.last_value(data,"MOROS FINISH"))!=(expected_palette,expected_finish):
+                        raise RuntimeError("Appearance chunk unexpectedly modified another chunk")
                     if not gate.last_value(data,"REDRAW PIXELS"):raise RuntimeError("Missing real guest redraw")
                     if tuple(gate.last_value(data,k) for k in ("ICON X","ICON Y"))!=(24,56):
                         raise RuntimeError("Moros input changed desktop placement")
@@ -129,7 +153,7 @@ def main():
                         import struct,zlib
                         start=1032*512;block=after[start:start+512]
                         if after[:start]!=before[:start] or after[start+512:]!=before[start+512:]:raise RuntimeError("Preference save modified unrelated sectors")
-                        if block[:8]!=b"MOROPF01" or struct.unpack_from("<Q",block,8)[0]!=1 or block[16:20]!=bytes([1,0,1,1]) or struct.unpack_from("<I",block,508)[0]!=zlib.crc32(block[:508]):raise RuntimeError("Invalid saved preferences")
+                        if block[:8]!=b"MOROPF01" or struct.unpack_from("<Q",block,8)[0]!=1 or block[16:23]!=bytes([1,1,0,0,2,1,0]) or struct.unpack_from("<I",block,508)[0]!=zlib.crc32(block[:508]):raise RuntimeError("Invalid saved preferences")
                 if a.library:
                     after=state.read_bytes()
                     if a.library=="restore":
