@@ -35,3 +35,5 @@ The guest persistence witness now stores a named mixed Void appearance, switches
 
 ## Custom accent
 Settings exposes an RGB hexadecimal accent editor with a live swatch, explicit Apply, Reset and Cancel. It supports the full 24-bit color range including black. The accent is stored with active settings and each personal profile in the existing CRC-protected journal's reserved tail; old records decode with the preset accent. Selecting a whole preset or palette chunk resets the custom accent, while other chunks leave it unchanged. The previous cold-boot witness expected lowercase profile names despite the pinned Voramnia keyboard emitting uppercase; the expected bytes now match the documented input behavior. No additional sectors or production OS edits.
+
+The custom accent guest witness enters FF44AA through native keyboard input, stores it in a named profile, switches to a preset with no custom accent, verifies exact persisted bytes and restores the custom accent after reboot. Custom accent graphics preserve the chosen RGB; informational text uses the readable base palette foreground rather than arbitrary accent colors.

@@ -1,14 +1,14 @@
 #include "moros_ui.h"
-typedef struct {uint32_t bg,panel,edge,active,ink,dim,accent;unsigned square,large;} moros_style;
+typedef struct {uint32_t bg,panel,edge,active,ink,dim,accent;unsigned square,large;uint32_t accent_text;} moros_style;
 static const moros_style palettes[8]={
- {0x080b17,0x151b30,0x3d456b,0x302958,0xeef2ff,0x9caac9,0x80d9e9,0,0},
- {0x101010,0x171717,0x2b2b2b,0x333333,0xe5e5e5,0xb3b3b3,0xbdbdbd,0,0},
- {0x030305,0x09090d,0x171721,0x252533,0xd8d8e1,0x9a9aac,0xaaaac4,0,0},
- {0x071a20,0x123039,0x225760,0x20504f,0xe1f9f5,0xa3c9c6,0x69d9ca,0,0},
- {0x0b1728,0x14273e,0x284869,0x24496d,0xdceaff,0x9db9dd,0x7bade6,0,0},
- {0xedeae3,0xfaf7f0,0xdad5cb,0xddd4c5,0x25282d,0x615a50,0x72542e,0,0},
- {0x1c1210,0x2e1d18,0x653b28,0x503122,0xffe8d5,0xc8a998,0xe3a46f,0,0},
- {0x121419,0x20232a,0x404650,0x343944,0xf4f5f6,0xb1b7c1,0x939ba7,0,0}
+ {0x080b17,0x151b30,0x3d456b,0x302958,0xeef2ff,0x9caac9,0x80d9e9,0,0,0},
+ {0x101010,0x171717,0x2b2b2b,0x333333,0xe5e5e5,0xb3b3b3,0xbdbdbd,0,0,0},
+ {0x030305,0x09090d,0x171721,0x252533,0xd8d8e1,0x9a9aac,0xaaaac4,0,0,0},
+ {0x071a20,0x123039,0x225760,0x20504f,0xe1f9f5,0xa3c9c6,0x69d9ca,0,0,0},
+ {0x0b1728,0x14273e,0x284869,0x24496d,0xdceaff,0x9db9dd,0x7bade6,0,0,0},
+ {0xedeae3,0xfaf7f0,0xdad5cb,0xddd4c5,0x25282d,0x615a50,0x72542e,0,0,0},
+ {0x1c1210,0x2e1d18,0x653b28,0x503122,0xffe8d5,0xc8a998,0xe3a46f,0,0,0},
+ {0x121419,0x20232a,0x404650,0x343944,0xf4f5f6,0xb1b7c1,0x939ba7,0,0,0}
 };
 #define BG (theme->bg)
 #define PANEL (theme->panel)
@@ -17,6 +17,7 @@ static const moros_style palettes[8]={
 #define INK (theme->ink)
 #define DIM (theme->dim)
 #define ACCENT (theme->accent)
+#define ACCENT_TEXT (theme->accent_text)
 static const char*const preset_names[]={"COSMIC","BARE BONES","VOID","AURORA","BLUEPRINT","PORCELAIN","EMBER","MONOLITH"};
 static const moros_preferences presets[8]={
  {0,0,1,1,0,0,0,0},{1,1,0,0,1,1,0,0},{1,1,0,1,2,0,0,0},
@@ -515,7 +516,7 @@ static void draw_modal(const moros_ui*u,layout l,const moros_painter*p,const mor
     rounded(p,theme,x,y,w,h,EDGE);rounded(p,theme,x+1,y+1,w-2,h-2,BG);
     p->text(x+12,y+12,u->modal==MM_IMPORT?"IMPORT LOCAL GAME":u->modal==MM_REMOVE?"REMOVE FROM LIBRARY":"GAME DETAILS",2,INK);
     if(u->modal==MM_IMPORT){
-        if(!u->import_confirm)textfit(p,x+12,y+48,"NATIVE FILE SERVICE NOT CONNECTED",1,w-24,ACCENT);
+        if(!u->import_confirm)textfit(p,x+12,y+48,"NATIVE FILE SERVICE NOT CONNECTED",1,w-24,ACCENT_TEXT);
         else if(!u->import_count)textfit(p,x+12,y+48,"NO SUPPORTED FILES SELECTED BY PROVIDER",1,w-24,DIM);
         size_t first=u->import_selected/5*5;
         for(size_t i=first;i<u->import_count&&i-first<5;i++){
@@ -525,19 +526,19 @@ static void draw_modal(const moros_ui*u,layout l,const moros_painter*p,const mor
             textfit(p,x+20,py+15,moros_platform_name(moros_archive_platform(e->path)),1,w-40,DIM);
         }
         const char*messages[]={"UP / DOWN SELECT FILE / ENTER IMPORT","FILE SERVICE OR CATALOG NOT AVAILABLE","FILE NOT VERIFIED OR FORMAT UNSUPPORTED","LIBRARY CAPACITY REACHED"};
-        textfit(p,x+12,y+h-60,messages[u->modal_status],1,w-24,ACCENT);
+        textfit(p,x+12,y+h-60,messages[u->modal_status],1,w-24,ACCENT_TEXT);
         button(p,theme,x+12,y+h-40,120,28,"IMPORT",u->import_count&&u->catalog);
     }else if(u->detail_index<u->count){
         const moros_game*g=u->games+u->detail_index;
         textfit(p,x+12,y+50,g->title,2,w-24,INK);
         if(u->modal==MM_REMOVE){
-            textfit(p,x+12,y+84,"REMOVE THIS METADATA RECORD?",1,w-24,ACCENT);
+            textfit(p,x+12,y+84,"REMOVE THIS METADATA RECORD?",1,w-24,ACCENT_TEXT);
             textfit(p,x+12,y+103,"NO GAME FILE WILL BE DELETED",1,w-24,DIM);
             textfit(p,x+12,y+122,"ENTER CONFIRMS / ESC CANCELS",1,w-24,DIM);
             button(p,theme,x+12,y+h-40,120,28,"CONFIRM REMOVE",1);
         }else{
             textfit(p,x+12,y+84,g->source>=MOROS_STEAM&&g->source<=MOROS_LOCAL?sources[g->source]:"UNKNOWN",1,w-24,DIM);
-            textfit(p,x+12,y+102,u->catalog?moros_platform_name(u->catalog->fields[u->detail_index].platform):"PLATFORM UNKNOWN",1,w-24,ACCENT);
+            textfit(p,x+12,y+102,u->catalog?moros_platform_name(u->catalog->fields[u->detail_index].platform):"PLATFORM UNKNOWN",1,w-24,ACCENT_TEXT);
             textfit(p,x+12,y+120,g->favorite?"FAVORITE":"NOT FAVORITED",1,w-24,DIM);
             textfit(p,x+12,y+138,g->installed?"LOCAL FILE HINT / NOT VERIFIED":"REMOTE RECORD",1,w-24,DIM);
             textfit(p,x+12,y+156,g->path,1,w-24,INK);
@@ -549,10 +550,10 @@ static void draw_modal(const moros_ui*u,layout l,const moros_painter*p,const mor
 void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
     if(!u||!p||!p->rect||!p->text||w<640||h<480)return;
     layout l=measure(w,h,u);
-    moros_style local=palettes[u->palette<8?u->palette:0];local.square=u->finish;local.large=u->type;if(u->accent)local.accent=u->accent&0xffffffu;const moros_style*theme=&local;
+    moros_style local=palettes[u->palette<8?u->palette:0];local.square=u->finish;local.large=u->type;local.accent_text=local.accent;if(u->accent){local.accent=u->accent&0xffffffu;local.accent_text=local.ink;}const moros_style*theme=&local;
     rounded(p,theme,l.x,l.y,l.w,l.h,EDGE);rounded(p,theme,l.x+1,l.y+1,l.w-2,l.h-2,BG);
     if(u->art)cosmic(p,l.x+6,l.y+4,l.w-12,56,0x4d4f524fu);else rounded(p,theme,l.x+6,l.y+4,l.w-12,56,PANEL);
-    p->text(l.x+17,l.y+13,"MOROS",theme->large?4:3,u->art&&u->palette==5?0xfaf7f0:INK);p->text(l.x+17,l.y+44,"OMNIVARETH GAME HUB",1,u->art&&u->palette==5?0xe3c8a2:ACCENT);
+    p->text(l.x+17,l.y+13,"MOROS",theme->large?4:3,u->art&&u->palette==5?0xfaf7f0:INK);p->text(l.x+17,l.y+44,"OMNIVARETH GAME HUB",1,u->art&&u->palette==5?0xe3c8a2:ACCENT_TEXT);
     button(p,theme,l.x+l.w-38,l.y+8,30,30,"X",0);
     rounded(p,theme,l.x+8,l.y+64,126,l.h-72,PANEL);
     for(unsigned i=0;i<MV_COUNT;i++){
@@ -593,14 +594,14 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
                 textfit(p,x+38,py+7,s->used?s->name:"EMPTY SLOT",1,w-152,INK);
                 if(s->used){const moros_style*a=palettes+s->appearance.palette; p->rect(x+w-100,py+4,24,13,a->bg);p->rect(x+w-72,py+4,24,13,a->panel);p->rect(x+w-44,py+4,24,13,s->appearance.accent?s->appearance.accent&0xffffffu:a->accent);}
             }
-            if(u->modal_status)textfit(p,x+12,y+h-54,"SLOT IS EMPTY",1,w-24,ACCENT);
+            if(u->modal_status)textfit(p,x+12,y+h-54,"SLOT IS EMPTY",1,w-24,ACCENT_TEXT);
             button(p,theme,x+12,by,84,24,"LOAD",1);button(p,theme,x+100,by,84,24,"STORE",0);button(p,theme,x+188,by,84,24,"DELETE",0);button(p,theme,x+w-86,by,74,24,"CLOSE",0);
         }else{
             textfit(p,x+12,y+48,u->modal==MM_PROFILE_DELETE?"REMOVE THE SELECTED SAVED APPEARANCE?":u->profiles.slot[u->profile_selected].used?"REPLACE THE SELECTED PROFILE WITH CURRENT STYLE?":"STORE CURRENT STYLE IN THIS SLOT?",1,w-24,DIM);
             if(u->modal==MM_PROFILE_NAME){
                 rounded(p,theme,x+12,y+74,w-24,32,PANEL);
                 textfit(p,x+20,y+85,u->profile_name,1,w-40,INK);
-                textfit(p,x+12,y+120,u->modal_status?"ENTER A NONEMPTY NAME":"TYPE UP TO 23 CHARACTERS / ENTER CONFIRMS",1,w-24,ACCENT);
+                textfit(p,x+12,y+120,u->modal_status?"ENTER A NONEMPTY NAME":"TYPE UP TO 23 CHARACTERS / ENTER CONFIRMS",1,w-24,ACCENT_TEXT);
             }else textfit(p,x+12,y+85,u->profiles.slot[u->profile_selected].name,2,w-24,INK);
             button(p,theme,x+12,by,120,24,u->modal==MM_PROFILE_NAME?"STORE PROFILE":"CONFIRM DELETE",1);
             button(p,theme,x+w-86,by,74,24,"CANCEL",0);
@@ -612,7 +613,7 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
         rounded(p,theme,x,y,w,h,EDGE);rounded(p,theme,x+1,y+1,w-2,h-2,BG);
         textfit(p,x+12,y+10,u->modal==MM_STUDIO?"BUILD YOUR MOROS":"UNSAVED STUDIO CHANGES",2,w-24,INK);
         if(u->modal==MM_STUDIO_CONFIRM){
-            textfit(p,x+12,y+54,"APPLY THE DRAFT OR DISCARD IT?",1,w-24,ACCENT);
+            textfit(p,x+12,y+54,"APPLY THE DRAFT OR DISCARD IT?",1,w-24,ACCENT_TEXT);
             textfit(p,x+12,y+76,"APPLY KEEPS YOUR MIXED APPEARANCE",1,w-24,DIM);
             textfit(p,x+12,y+98,"F2 SAVES APPLIED SETTINGS TO STORAGE",1,w-24,DIM);
             button(p,theme,x+12,by,106,24,"APPLY",1);button(p,theme,x+126,by,106,24,"DISCARD",0);
@@ -629,7 +630,7 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
                 if(row==4)value=u->expansive?"EXPANSIVE":"COMPACT";
                 if(row==5)value=u->finish?"SQUARE":"ROUNDED";
                 if(row==6)value=u->type?"LARGE":"STANDARD";
-                textfit(p,x+154,py+7,value,1,w-230,ACCENT);
+                textfit(p,x+154,py+7,value,1,w-230,ACCENT_TEXT);
                 if(row)textfit(p,x+w-62,py+7,(u->studio_locks&(1u<<row))?"LOCK":"FREE",1,48,DIM);
             }
             button(p,theme,x+12,by,106,24,"APPLY",1);button(p,theme,x+126,by,106,24,"MIX UNLOCKED",0);
@@ -645,9 +646,9 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
             p->text(l.bx+12,y+8,sources[i],1,INK);
             p->text(l.bx+12,y+21,"ACCOUNT SERVICE NOT CONNECTED",1,DIM);
             size_t count=0;for(size_t j=0;j<u->count;j++)if(u->games[j].source==(enum moros_source)i)count++;
-            num(p,l.bx+l.bw-66,y+8,count,ACCENT);
+            num(p,l.bx+l.bw-66,y+8,count,ACCENT_TEXT);
         }
-        p->text(l.bx,l.y+l.h-34,"NO CREDENTIALS COLLECTED",1,ACCENT);return;
+        p->text(l.bx,l.y+l.h-34,"NO CREDENTIALS COLLECTED",1,ACCENT_TEXT);return;
     }
     if(u->view==MV_SETTINGS){
         p->text(l.bx,l.y+88,"LIBRARY DENSITY",1,DIM);
@@ -660,15 +661,15 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
         button(p,theme,l.bx+192,l.y+200,180,34,"CUSTOM ACCENT F9",1);
         button(p,theme,l.bx,l.y+250,180,34,u->expansive?"EXPANSIVE WINDOW":"COMPACT WINDOW",1);
         const char*pref_state[]={"SESSION ONLY / STORAGE UNAVAILABLE","F2 SAVE PREFERENCES","UNSAVED / F2 SAVE","PREFERENCES SAVED","PREFERENCE STORAGE ERROR"};
-        textfit(p,l.bx,l.y+l.h-34,pref_state[u->pref_status],1,l.bw,ACCENT);return;
+        textfit(p,l.bx,l.y+l.h-34,pref_state[u->pref_status],1,l.bw,ACCENT_TEXT);return;
     }
     if(u->view==MV_DOWNLOADS){
         rounded(p,theme,l.bx,l.y+94,l.bw,104,PANEL);
         p->text(l.bx+12,l.y+108,"SESSION LAUNCH REQUESTS",1,DIM);
         num(p,l.bx+12,l.y+130,u->launch_attempts,INK);
         p->text(l.bx+12,l.y+151,"ACCEPTED BY RUNTIME",1,DIM);
-        num(p,l.bx+12,l.y+173,u->launch_accepted,ACCENT);
-        textfit(p,l.bx,l.y+220,"DOWNLOAD SERVICE NOT AVAILABLE",1,l.bw,ACCENT);
+        num(p,l.bx+12,l.y+173,u->launch_accepted,ACCENT_TEXT);
+        textfit(p,l.bx,l.y+220,"DOWNLOAD SERVICE NOT AVAILABLE",1,l.bw,ACCENT_TEXT);
         textfit(p,l.bx,l.y+238,"NO DOWNLOAD OR GAME EXECUTION IS SIMULATED",1,l.bw,DIM);return;
     }
     button(p,theme,l.bx,l.y+82,100,28,filters[u->filter],u->filter!=MOROS_ALL);
@@ -686,7 +687,7 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
         textfit(p,l.bx+12,l.ry+18,u->query_length?"NO MATCHES":"YOUR ORBIT IS CLEAR",2,l.bw-24,u->art&&u->palette==5?0xfaf7f0:INK);
         textfit(p,l.bx+12,l.ry+44,u->view==MV_EMULATION?"EMULATION SERVICE NOT CONNECTED":"WAITING FOR A LIBRARY PROVIDER",1,l.bw-24,DIM);
         textfit(p,l.bx+12,l.ry+60,"NO RECORDS TO DISPLAY",1,l.bw-24,DIM);
-        if(!u->query_length&&u->view!=MV_EMULATION)textfit(p,l.bx+12,l.ry+80,"ACCOUNTS / LOCAL GAMES / EMULATION",1,l.bw-24,ACCENT);
+        if(!u->query_length&&u->view!=MV_EMULATION)textfit(p,l.bx+12,l.ry+80,"ACCOUNTS / LOCAL GAMES / EMULATION",1,l.bw-24,ACCENT_TEXT);
     }
     for(size_t i=0;i<n;i++){
         const moros_game*g=u->games+indices[i];
@@ -701,16 +702,16 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
             textfit(p,x+15,y+12,source,1,cw-30,u->art&&u->palette==5?0xfaf7f0:INK);
             textfit(p,x+13,y+74,g->title,1,cw-34,INK);
             textfit(p,x+13,y+91,u->catalog?moros_platform_name(u->catalog->fields[indices[i]].platform):source,1,cw-86,DIM);
-            textfit(p,x+cw-65,y+91,g->installed?"LOCAL":"REMOTE",1,58,ACCENT);
+            textfit(p,x+cw-65,y+91,g->installed?"LOCAL":"REMOTE",1,58,ACCENT_TEXT);
         }else{
             textfit(p,x+13,y+6,g->title,1,cw-150,INK);
             textfit(p,x+13,y+18,source,1,cw-150,DIM);
-            textfit(p,x+cw-112,y+8,g->installed?"LOCAL":"REMOTE",1,72,ACCENT);
+            textfit(p,x+cw-112,y+8,g->installed?"LOCAL":"REMOTE",1,72,ACCENT_TEXT);
         }
-        if(g->favorite)p->text(x+cw-18,y+8,"F",1,ACCENT);
+        if(g->favorite)p->text(x+cw-18,y+8,"F",1,ACCENT_TEXT);
     }
-    if(u->status!=MS_IDLE)textfit(p,l.bx,l.y+l.h-64,status[u->status],1,l.bw,ACCENT);
-    else if(n){const char*state[]={"SESSION LIBRARY","F2 SAVE LIBRARY","UNSAVED LIBRARY / F2 SAVE","LIBRARY SAVED","LIBRARY STORAGE ERROR"};textfit(p,l.bx,l.y+l.h-64,state[u->library_status],1,l.bw,ACCENT);}
+    if(u->status!=MS_IDLE)textfit(p,l.bx,l.y+l.h-64,status[u->status],1,l.bw,ACCENT_TEXT);
+    else if(n){const char*state[]={"SESSION LIBRARY","F2 SAVE LIBRARY","UNSAVED LIBRARY / F2 SAVE","LIBRARY SAVED","LIBRARY STORAGE ERROR"};textfit(p,l.bx,l.y+l.h-64,state[u->library_status],1,l.bw,ACCENT_TEXT);}
     button(p,theme,l.bx,l.y+l.h-44,50,30,"PREV",0);button(p,theme,l.bx+56,l.y+l.h-44,50,30,"NEXT",0);
     num(p,l.bx+116,l.y+l.h-35,total,DIM);
     textfit(p,l.bx+116,l.y+l.h-22,"MATCHES",1,l.bw-394,DIM);
