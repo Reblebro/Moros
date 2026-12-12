@@ -109,4 +109,16 @@ int main(void){
     moros_ui_draw(&u,W,H,&p);
     moros_ui_key(&u,MK_ESCAPE,W,H,0,0);assert(u.profiles.slot[0].used);
     moros_ui_key(&u,MK_IMPORT,W,H,0,0);moros_ui_key(&u,MK_ENTER,W,H,0,0);assert(!u.profiles.slot[0].used);
+    moros_ui_key(&u,MK_ESCAPE,W,H,0,0);
+    moros_ui_key(&u,MK_FAVORITE,W,H,0,0);assert(u.modal==MM_ACCENT);
+    moros_ui_key(&u,MK_LEFT,W,H,0,0);
+    const char*hex="FF44AA";for(unsigned i=0;i<6;i++)moros_ui_char(&u,(unsigned char)hex[i],W,H,0,0);
+    moros_ui_draw(&u,W,H,&p);
+    moros_ui_key(&u,MK_ENTER,W,H,0,0);assert(!u.modal&&u.accent==0x1ff44aau);
+    moros_ui_key(&u,MK_DETAILS,W,H,0,0);moros_ui_key(&u,MK_FAVORITE,W,H,0,0);
+    moros_ui_char(&u,'C',W,H,0,0);moros_ui_key(&u,MK_ENTER,W,H,0,0);
+    assert(u.profiles.slot[0].appearance.accent==0x1ff44aau);
+    moros_ui_key(&u,MK_ESCAPE,W,H,0,0);
+    moros_ui_key(&u,MK_FAVORITE,W,H,0,0);moros_ui_key(&u,MK_FAVORITE,W,H,0,0);assert(!u.accent);
+    moros_ui_key(&u,MK_DETAILS,W,H,0,0);moros_ui_key(&u,MK_ENTER,W,H,0,0);assert(u.accent==0x1ff44aau);
 }

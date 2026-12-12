@@ -172,7 +172,7 @@ def main():
                         start=1032*512;block=after[start:start+512]
                         if after[:start]!=before[:start] or after[start+512:]!=before[start+512:]:raise RuntimeError("Preference save modified unrelated sectors")
                         if block[:8]!=b"MOROPF01" or struct.unpack_from("<Q",block,8)[0]!=1 or block[16:23]!=bytes([1,1,0,0,1,1,0]) or struct.unpack_from("<I",block,508)[0]!=zlib.crc32(block[:508]):raise RuntimeError("Invalid saved preferences")
-                        if block[23]!=1 or block[24:56]!=bytes([1])+b"v1".ljust(24,b"\0")+bytes([1,1,0,0,2,1,0]) or any(block[56:508]):raise RuntimeError("Invalid saved profile record")
+                        if block[23]!=1 or block[24:56]!=bytes([1])+b"V1".ljust(24,b"\0")+bytes([1,1,0,0,2,1,0]) or any(block[56:508]):raise RuntimeError("Invalid saved profile record")
                 if a.library:
                     after=state.read_bytes()
                     if a.library=="restore":

@@ -19,27 +19,27 @@ static const moros_style palettes[8]={
 #define ACCENT (theme->accent)
 static const char*const preset_names[]={"COSMIC","BARE BONES","VOID","AURORA","BLUEPRINT","PORCELAIN","EMBER","MONOLITH"};
 static const moros_preferences presets[8]={
- {0,0,1,1,0,0,0},{1,1,0,0,1,1,0},{1,1,0,1,2,0,0},
- {0,3,1,1,3,0,0},{0,4,0,1,4,1,0},{0,2,0,1,5,0,1},
- {0,2,1,0,6,0,1},{1,1,0,1,7,1,1}
+ {0,0,1,1,0,0,0,0},{1,1,0,0,1,1,0,0},{1,1,0,1,2,0,0,0},
+ {0,3,1,1,3,0,0,0},{0,4,0,1,4,1,0,0},{0,2,0,1,5,0,1,0},
+ {0,2,1,0,6,0,1,0},{1,1,0,1,7,1,1,0}
 };
 static const char*const chunk_names[]={"ENTIRE MOROS","PALETTE","CARD LAYOUT","ARTWORK","WINDOW","SURFACE","TYPOGRAPHY"};
 static moros_preferences current(const moros_ui*u){
-    moros_preferences p={u->density,u->columns,u->art,u->expansive,u->palette,u->finish,u->type};return p;
+    moros_preferences p={u->density,u->columns,u->art,u->expansive,u->palette,u->finish,u->type,u->accent};return p;
 }
 static void assign(moros_ui*u,moros_preferences p){
     u->density=p.density;u->columns=p.columns;u->art=p.art;u->expansive=p.expansive;
-    u->palette=p.palette;u->finish=p.finish;u->type=p.type;
+    u->palette=p.palette;u->finish=p.finish;u->type=p.type;u->accent=p.accent;
 }
 static int equal(moros_preferences a,moros_preferences b){
-    return a.density==b.density&&a.columns==b.columns&&a.art==b.art&&a.expansive==b.expansive&&a.palette==b.palette&&a.finish==b.finish&&a.type==b.type;
+    return a.density==b.density&&a.columns==b.columns&&a.art==b.art&&a.expansive==b.expansive&&a.palette==b.palette&&a.finish==b.finish&&a.type==b.type&&a.accent==b.accent;
 }
 static int chunk_equal(moros_preferences a,moros_preferences b,unsigned n){
-    switch(n){case 1:return a.palette==b.palette;case 2:return a.density==b.density&&a.columns==b.columns;case 3:return a.art==b.art;case 4:return a.expansive==b.expansive;case 5:return a.finish==b.finish;case 6:return a.type==b.type;default:return equal(a,b);}
+    switch(n){case 1:return a.palette==b.palette&&a.accent==b.accent;case 2:return a.density==b.density&&a.columns==b.columns;case 3:return a.art==b.art;case 4:return a.expansive==b.expansive;case 5:return a.finish==b.finish;case 6:return a.type==b.type;default:return equal(a,b);}
 }
 static void chunk_apply(moros_ui*u,unsigned n,unsigned preset){
     moros_preferences p=current(u),s=presets[preset%8];
-    switch(n){case 1:p.palette=s.palette;break;case 2:p.density=s.density;p.columns=s.columns;break;case 3:p.art=s.art;break;case 4:p.expansive=s.expansive;break;case 5:p.finish=s.finish;break;case 6:p.type=s.type;break;default:p=s;break;}
+    switch(n){case 1:p.palette=s.palette;p.accent=s.accent;break;case 2:p.density=s.density;p.columns=s.columns;break;case 3:p.art=s.art;break;case 4:p.expansive=s.expansive;break;case 5:p.finish=s.finish;break;case 6:p.type=s.type;break;default:p=s;break;}
     assign(u,p);
 }
 static unsigned chunk_match(const moros_ui*u,unsigned n){
@@ -69,7 +69,7 @@ void moros_ui_init(moros_ui*u){
     if(!u)return;
     u->imports=0;u->import_count=0;u->import_selected=0;u->detail_index=0;u->modal=MM_NONE;u->modal_status=0;u->import_confirm=0;u->import_ctx=0;
     u->catalog=0;u->games=0;u->count=0;u->selected=0;u->view=MV_HOME;u->filter=MOROS_ALL;
-    u->revision=1;u->density=0;u->columns=0;u->art=1;u->expansive=1;u->palette=0;u->finish=0;u->type=0;u->studio_original=current(u);u->studio_row=0;u->studio_preset=0;u->studio_locks=0;u->studio_shuffle=0;u->launch_attempts=0;u->launch_accepted=0;u->pref_status=MPS_VOLATILE;u->pref_storage=0;u->pref_generation=0;u->library_generation=0;u->library_storage=0;u->library_status=MPS_VOLATILE;u->status=MS_IDLE;u->source=-1;u->query_length=0;
+    u->revision=1;u->density=0;u->columns=0;u->art=1;u->expansive=1;u->palette=0;u->finish=0;u->type=0;u->accent=0;u->accent_length=0;u->accent_hex[0]=0;u->studio_original=current(u);u->studio_row=0;u->studio_preset=0;u->studio_locks=0;u->studio_shuffle=0;u->launch_attempts=0;u->launch_accepted=0;u->pref_status=MPS_VOLATILE;u->pref_storage=0;u->pref_generation=0;u->library_generation=0;u->library_storage=0;u->library_status=MPS_VOLATILE;u->status=MS_IDLE;u->source=-1;u->query_length=0;
     moros_profiles_init(&u->profiles);u->profile_selected=0;u->profile_length=0;
     for(unsigned i=0;i<sizeof u->profile_name;i++)u->profile_name[i]=0;
     for(unsigned i=0;i<sizeof u->query;i++)u->query[i]=0;
@@ -87,7 +87,7 @@ void moros_ui_load_preferences(moros_ui*u,const moros_pref_io*io){
     bump(u);
 }
 void moros_ui_save_preferences(moros_ui*u,const moros_pref_io*io){
-    if(!u||!io||!u->pref_storage||u->modal==MM_STUDIO||u->modal==MM_STUDIO_CONFIRM||u->modal==MM_PROFILE_NAME||u->modal==MM_PROFILE_DELETE)return;
+    if(!u||!io||!u->pref_storage||u->modal==MM_STUDIO||u->modal==MM_STUDIO_CONFIRM||u->modal==MM_PROFILE_NAME||u->modal==MM_PROFILE_DELETE||u->modal==MM_ACCENT)return;
     moros_preferences pref=current(u);
     uint64_t gen=0;
     if(moros_prefs_save_all(io,&pref,&u->profiles,&gen)==1){u->pref_generation=gen;u->pref_status=MPS_SAVED;}
@@ -148,6 +148,29 @@ static void changed_library(moros_ui*u){
     u->library_status=u->library_storage?MPS_DIRTY:MPS_VOLATILE;
 }
 static void close_modal(moros_ui*u){u->modal=MM_NONE;u->modal_status=0;bump(u);}
+static int hex_digit(unsigned char c){
+    if(c>='0'&&c<='9')return c-'0';
+    if(c>='A'&&c<='F')return c-'A'+10;
+    if(c>='a'&&c<='f')return c-'a'+10;
+    return -1;
+}
+static int accent_value(const moros_ui*u,uint32_t*v){
+    if(u->accent_length!=6)return 0;
+    uint32_t a=0;for(unsigned i=0;i<6;i++){int d=hex_digit((unsigned char)u->accent_hex[i]);if(d<0)return 0;a=(a<<4)|(unsigned)d;}
+    *v=a;return 1;
+}
+static void accent_open(moros_ui*u){
+    const char*digits="0123456789ABCDEF";
+    uint32_t color=u->accent?u->accent&0xffffffu:palettes[u->palette].accent;
+    for(unsigned i=0;i<6;i++)u->accent_hex[i]=digits[(color>>(20-4*i))&15u];
+    u->accent_hex[6]=0;u->accent_length=6;u->modal=MM_ACCENT;u->modal_status=0;bump(u);
+}
+static void accent_apply(moros_ui*u){
+    uint32_t v;
+    if(!accent_value(u,&v)){u->modal_status=1;bump(u);return;}
+    u->accent=0x1000000u|v;close_modal(u);preference_changed(u);
+}
+static void accent_reset(moros_ui*u){u->accent=0;close_modal(u);preference_changed(u);}
 static void profiles_open(moros_ui*u){u->modal=MM_PROFILES;u->modal_status=0;bump(u);}
 static void profile_edit(moros_ui*u){
     const moros_profile*s=u->profiles.slot+u->profile_selected;
@@ -187,6 +210,7 @@ static void studio_close(moros_ui*u){
 }
 int moros_ui_request_close(moros_ui*u){
     if(!u)return 1;
+    if(u->modal==MM_ACCENT){close_modal(u);return 0;}
     if(u->modal==MM_PROFILE_NAME||u->modal==MM_PROFILE_DELETE){profiles_open(u);return 0;}
     if(u->modal==MM_STUDIO){studio_close(u);return 0;}
     if(u->modal==MM_STUDIO_CONFIRM){u->modal=MM_STUDIO;bump(u);return 0;}
@@ -247,6 +271,7 @@ static void activate(moros_ui*u,moros_dispatch send,void*ctx){
 }
 int moros_ui_key(moros_ui*u,enum moros_key key,int w,int h,moros_dispatch send,void*ctx){
     if(!u)return 0;
+    if(u->modal==MM_ACCENT){if(key==MK_ENTER)accent_apply(u);else if(key==MK_ESCAPE)close_modal(u);else if(key==MK_FAVORITE)accent_reset(u);else if(key==MK_LEFT){u->accent_length=0;u->accent_hex[0]=0;bump(u);}return 0;}
     if(u->modal==MM_PROFILE_NAME){
         if(key==MK_ENTER)profile_store(u);else if(key==MK_ESCAPE)profiles_open(u);
         return 0;
@@ -287,6 +312,7 @@ int moros_ui_key(moros_ui*u,enum moros_key key,int w,int h,moros_dispatch send,v
     }
     if(key==MK_ESCAPE)return 1;
     if(key==MK_NEXT||key==MK_PREV){set_view(u,(u->view+MV_COUNT+(key==MK_NEXT?1u:MV_COUNT-1u))%MV_COUNT);return 0;}
+    if(u->view==MV_SETTINGS&&key==MK_FAVORITE){accent_open(u);return 0;}
     if(u->view==MV_SETTINGS&&key==MK_DETAILS){profiles_open(u);return 0;}
     if(u->view==MV_SETTINGS&&key==MK_IMPORT){open_studio(u);return 0;}
     if(u->view==MV_SETTINGS&&(key==MK_ENTER||key==MK_LEFT||key==MK_RIGHT)){
@@ -311,6 +337,12 @@ int moros_ui_key(moros_ui*u,enum moros_key key,int w,int h,moros_dispatch send,v
 void moros_ui_char(moros_ui*u,unsigned char c,int w,int h,moros_dispatch send,void*ctx){
     if(!u)return;
     if(c=='\n'){moros_ui_key(u,MK_ENTER,w,h,send,ctx);return;}
+    if(u->modal==MM_ACCENT){
+        if(c==8&&u->accent_length)u->accent_length--;
+        else if(hex_digit(c)>=0&&u->accent_length<6)u->accent_hex[u->accent_length++]=(char)c;
+        else return;
+        u->accent_hex[u->accent_length]=0;u->modal_status=0;bump(u);return;
+    }
     if(u->modal==MM_PROFILE_NAME){
         if(c==8&&u->profile_length)u->profile_length--;
         else if(c>=32&&c<=126&&u->profile_length+1<MOROS_PROFILE_NAME)u->profile_name[u->profile_length++]=(char)c;
@@ -327,6 +359,14 @@ static int hit(int x,int y,int a,int b,int w,int h){return x>=a&&x<a+w&&y>=b&&y<
 int moros_ui_click(moros_ui*u,int w,int h,int x,int y,moros_dispatch send,void*ctx){
     if(!u)return 0;
     layout l=measure(w,h,u);
+    if(u->modal==MM_ACCENT){
+        int mx=l.bx,my=l.y+90,mw=l.bw,mh=l.h-104,by=my+mh-36;
+        if(hit(x,y,mx+12,by,84,24))accent_apply(u);
+        else if(hit(x,y,mx+100,by,84,24))accent_reset(u);
+        else if(hit(x,y,mx+188,by,84,24)){u->accent_length=0;u->accent_hex[0]=0;bump(u);}
+        else if(hit(x,y,mx+mw-86,by,74,24))close_modal(u);
+        return 0;
+    }
     if(u->modal==MM_PROFILES||u->modal==MM_PROFILE_NAME||u->modal==MM_PROFILE_DELETE){
         int mx=l.bx,my=l.y+90,mw=l.bw,mh=l.h-104,by=my+mh-36;
         if(u->modal==MM_PROFILES){
@@ -377,6 +417,7 @@ int moros_ui_click(moros_ui*u,int w,int h,int x,int y,moros_dispatch send,void*c
     if(u->view==MV_SETTINGS){
         if(hit(x,y,l.x+10,l.y+l.h-48,120,26)){open_studio(u);return 0;}
         if(hit(x,y,l.bx+192,l.y+100,180,34)){profiles_open(u);return 0;}
+        if(hit(x,y,l.bx+192,l.y+200,180,34)){accent_open(u);return 0;}
         if(hit(x,y,l.bx,l.y+100,180,34))u->density=!u->density;
         else if(hit(x,y,l.bx,l.y+150,180,34))u->columns=(u->columns+1)%5;
         else if(hit(x,y,l.bx,l.y+200,180,34))u->art=!u->art;
@@ -508,7 +549,7 @@ static void draw_modal(const moros_ui*u,layout l,const moros_painter*p,const mor
 void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
     if(!u||!p||!p->rect||!p->text||w<640||h<480)return;
     layout l=measure(w,h,u);
-    moros_style local=palettes[u->palette<8?u->palette:0];local.square=u->finish;local.large=u->type;const moros_style*theme=&local;
+    moros_style local=palettes[u->palette<8?u->palette:0];local.square=u->finish;local.large=u->type;if(u->accent)local.accent=u->accent&0xffffffu;const moros_style*theme=&local;
     rounded(p,theme,l.x,l.y,l.w,l.h,EDGE);rounded(p,theme,l.x+1,l.y+1,l.w-2,l.h-2,BG);
     if(u->art)cosmic(p,l.x+6,l.y+4,l.w-12,56,0x4d4f524fu);else rounded(p,theme,l.x+6,l.y+4,l.w-12,56,PANEL);
     p->text(l.x+17,l.y+13,"MOROS",theme->large?4:3,u->art&&u->palette==5?0xfaf7f0:INK);p->text(l.x+17,l.y+44,"OMNIVARETH GAME HUB",1,u->art&&u->palette==5?0xe3c8a2:ACCENT);
@@ -523,6 +564,22 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
     else if(u->view==MV_SETTINGS)button(p,theme,l.x+10,l.y+l.h-48,120,26,"STUDIO F10",1);
     else p->text(l.x+18,l.y+l.h-34,"NATIVE PREVIEW",1,DIM);
     p->text(l.bx,l.y+64,views[u->view],theme->large?3:2,INK);
+    if(u->modal==MM_ACCENT){
+        int x=l.bx,y=l.y+90,w=l.bw,h=l.h-104,by=y+h-36;
+        rounded(p,theme,x,y,w,h,EDGE);rounded(p,theme,x+1,y+1,w-2,h-2,BG);
+        textfit(p,x+12,y+10,"CUSTOM ACCENT",2,w-24,INK);
+        textfit(p,x+12,y+38,"TYPE SIX RGB HEX DIGITS / LEFT CLEARS",1,w-24,DIM);
+        rounded(p,theme,x+12,y+58,w-24,34,PANEL);
+        textfit(p,x+22,y+67,u->accent_hex,2,w-44,INK);
+        uint32_t v;
+        if(accent_value(u,&v)){
+            p->rect(x+12,y+106,w-24,44,v);
+            textfit(p,x+12,y+158,"LIVE COLOR SWATCH",1,w-24,INK);
+        }else textfit(p,x+12,y+106,"SIX HEX DIGITS REQUIRED",1,w-24,INK);
+        if(u->modal_status)textfit(p,x+12,y+h-54,"INVALID COLOR",1,w-24,INK);
+        button(p,theme,x+12,by,84,24,"APPLY",1);button(p,theme,x+100,by,84,24,"RESET",0);button(p,theme,x+188,by,84,24,"CLEAR",0);button(p,theme,x+w-86,by,74,24,"CANCEL",0);
+        return;
+    }
     if(u->modal==MM_PROFILES||u->modal==MM_PROFILE_NAME||u->modal==MM_PROFILE_DELETE){
         int x=l.bx,y=l.y+90,w=l.bw,h=l.h-104,by=y+h-36;
         rounded(p,theme,x,y,w,h,EDGE);rounded(p,theme,x+1,y+1,w-2,h-2,BG);
@@ -534,7 +591,7 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
                 rounded(p,theme,x+12,py,w-24,21,i==u->profile_selected?ACTIVE:PANEL);
                 num(p,x+20,py+7,i+1,INK);
                 textfit(p,x+38,py+7,s->used?s->name:"EMPTY SLOT",1,w-152,INK);
-                if(s->used){const moros_style*a=palettes+s->appearance.palette; p->rect(x+w-100,py+4,24,13,a->bg);p->rect(x+w-72,py+4,24,13,a->panel);p->rect(x+w-44,py+4,24,13,a->accent);}
+                if(s->used){const moros_style*a=palettes+s->appearance.palette; p->rect(x+w-100,py+4,24,13,a->bg);p->rect(x+w-72,py+4,24,13,a->panel);p->rect(x+w-44,py+4,24,13,s->appearance.accent?s->appearance.accent&0xffffffu:a->accent);}
             }
             if(u->modal_status)textfit(p,x+12,y+h-54,"SLOT IS EMPTY",1,w-24,ACCENT);
             button(p,theme,x+12,by,84,24,"LOAD",1);button(p,theme,x+100,by,84,24,"STORE",0);button(p,theme,x+188,by,84,24,"DELETE",0);button(p,theme,x+w-86,by,74,24,"CLOSE",0);
@@ -600,6 +657,7 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
         button(p,theme,l.bx,l.y+150,180,34,cols[u->columns],1);
         textfit(p,l.bx+192,l.y+163,"RESPONSIVE CARD GRID",1,l.bw-196,DIM);
         button(p,theme,l.bx,l.y+200,180,34,u->art?"SPACE ART ON":"SPACE ART OFF",1);
+        button(p,theme,l.bx+192,l.y+200,180,34,"CUSTOM ACCENT F9",1);
         button(p,theme,l.bx,l.y+250,180,34,u->expansive?"EXPANSIVE WINDOW":"COMPACT WINDOW",1);
         const char*pref_state[]={"SESSION ONLY / STORAGE UNAVAILABLE","F2 SAVE PREFERENCES","UNSAVED / F2 SAVE","PREFERENCES SAVED","PREFERENCE STORAGE ERROR"};
         textfit(p,l.bx,l.y+l.h-34,pref_state[u->pref_status],1,l.bw,ACCENT);return;

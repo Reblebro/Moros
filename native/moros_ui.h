@@ -8,7 +8,7 @@ enum moros_view { MV_HOME, MV_LIBRARY, MV_ACCOUNTS, MV_EMULATION, MV_SETTINGS, M
 enum moros_key { MK_NEXT, MK_PREV, MK_UP, MK_DOWN, MK_LEFT, MK_RIGHT, MK_ENTER, MK_ESCAPE, MK_FAVORITE, MK_IMPORT, MK_DETAILS };
 enum moros_status { MS_IDLE, MS_NO_GAME, MS_RUNTIME_UNAVAILABLE, MS_REQUEST_REJECTED, MS_REQUEST_ACCEPTED, MS_IMPORT_OK, MS_IMPORT_FAILED, MS_REMOVED };
 enum moros_pref_status { MPS_VOLATILE, MPS_READY, MPS_DIRTY, MPS_SAVED, MPS_ERROR };
-enum moros_modal { MM_NONE, MM_IMPORT, MM_DETAILS, MM_REMOVE, MM_STUDIO, MM_STUDIO_CONFIRM, MM_PROFILES, MM_PROFILE_NAME, MM_PROFILE_DELETE };
+enum moros_modal { MM_NONE, MM_IMPORT, MM_DETAILS, MM_REMOVE, MM_STUDIO, MM_STUDIO_CONFIRM, MM_PROFILES, MM_PROFILE_NAME, MM_PROFILE_DELETE, MM_ACCENT };
 /* Immutable provider-owned snapshot of local regular-file candidates.
  * confirm must revalidate the selected file against the current native file
  * service. Entries are metadata only, never executable authorization. */
@@ -25,6 +25,9 @@ typedef struct {
     size_t count, selected;
     unsigned view, filter, revision, density, status;
     unsigned columns, art, expansive, palette, finish, type;
+    uint32_t accent;
+    unsigned accent_length;
+    char accent_hex[7];
     moros_preferences studio_original;
     moros_profiles profiles;
     unsigned profile_selected,profile_length;

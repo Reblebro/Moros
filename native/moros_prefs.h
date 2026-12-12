@@ -2,7 +2,7 @@
 #define MOROS_PREFS_H
 #include <stdint.h>
 #define MOROS_PREF_BLOCK 512u
-typedef struct {unsigned density,columns,art,expansive,palette,finish,type;} moros_preferences;
+typedef struct {unsigned density,columns,art,expansive,palette,finish,type;uint32_t accent;} moros_preferences;
 #define MOROS_PROFILE_COUNT 6u
 #define MOROS_PROFILE_NAME 24u
 typedef struct {unsigned used;char name[MOROS_PROFILE_NAME];moros_preferences appearance;} moros_profile;

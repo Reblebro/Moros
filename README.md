@@ -57,3 +57,6 @@ Eight full appearance presets (Cosmic, Bare Bones, Void, Aurora, Blueprint, Porc
 
 ## Personal appearance profiles
 Six named, reusable appearance slots with native swatch previews, load, explicit store/replace and confirmed delete. F11 in Settings opens the manager; F2 persists the entire profile bank together with active appearance on the review VM. No new disk sectors or Linux dependencies.
+
+## Custom accent colors
+Enter six RGB hex digits in Settings > Custom Accent (F9), preview a swatch and apply or reset. Active appearance and each saved profile retain their chosen accent. Native journal layout grows only within existing reserved bytes.
