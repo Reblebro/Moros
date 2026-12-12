@@ -96,6 +96,15 @@ def main():
                         ("down",1,4,0,1,"palette-row"),
                         ("right",1,4,0,1,"mixed-void"),
                         ("ret",1,4,0,1,"studio-applied"),
+                        ("f11",1,4,0,1,"profiles"),
+                        ("f9",1,4,0,1,"profile-name"),
+                        ("v",1,4,0,1,"profile-name-v"),
+                        ("1",1,4,0,1,"profile-name-v1"),
+                        ("ret",1,4,0,1,"profile-stored"),
+                        ("esc",1,4,0,1,"profiles-closed"),
+                        ("f10",1,4,0,1,"studio-reopen"),
+                        ("right",1,4,0,1,"active-bare"),
+                        ("ret",1,4,0,1,"active-applied"),
                         ("f2",1,4,0,1,"saved"),
                     ]
                 elif not mode:
@@ -111,7 +120,7 @@ def main():
                         ("ret",1,4,0,1,"compact"),
                     ]
                 elif a.prefs=="restore":
-                    sequence=[("f8",1,0,0,1,"home"),("tab",1,1,0,1,"library"),("tab",1,2,0,1,"accounts"),("tab",1,3,0,1,"emulation"),("tab",1,4,0,1,"settings"),("esc",0,4,0,1,"closed")]
+                    sequence=[("f8",1,0,0,1,"home"),("tab",1,1,0,1,"library"),("tab",1,2,0,1,"accounts"),("tab",1,3,0,1,"emulation"),("tab",1,4,0,1,"settings"),("f11",1,4,0,1,"profiles-restored"),("ret",1,4,0,1,"profile-loaded"),("esc",1,4,0,1,"profiles-closed"),("esc",0,4,0,1,"closed")]
                 if a.library:
                     sequence=[("f8",1,0,0,0,"home"),("tab",1,1,0,0,"library")]
                     if a.library=="write":sequence.extend([("f9",1,1,0,0,"favorite"),("f2",1,1,0,0,"library-saved")])
@@ -123,7 +132,8 @@ def main():
                     if actual!=(opened,view,length,density):
                         raise RuntimeError(f"{key}: wrong native Moros state: {actual}")
                     if a.prefs=="restore" or (a.prefs=="write" and name=="saved"):
-                        if (gate.last_value(data,"MOROS PREF STATUS"),gate.last_value(data,"MOROS PREF GENERATION"))!=(3,1):
+                        expected_status=2 if a.prefs=="restore" and name in ("profile-loaded","profiles-closed","closed") else 3
+                        if (gate.last_value(data,"MOROS PREF STATUS"),gate.last_value(data,"MOROS PREF GENERATION"))!=(expected_status,1):
                             raise RuntimeError("Wrong preference persistence receipt")
                     if a.library:
                         favorite=int(a.library=="restore" or name in ("favorite","library-saved","closed"))
@@ -132,8 +142,16 @@ def main():
                         got=tuple(gate.last_value(data,k) for k in ("MOROS LIBRARY COUNT","MOROS FIRST FAVORITE","MOROS LIBRARY GENERATION","MOROS LIBRARY STATUS"))
                         if got!=(1,favorite,generation,status):raise RuntimeError("Wrong library persistence receipt: "+str(got))
                     modal_expected=1 if name=="import-unavailable" else 4 if name in ("studio","bare-bones","palette-row","mixed-void","studio-resumed") else 5 if name in ("studio-confirm","studio-confirm-again") else 0
+                    if name in ("profiles","profile-stored","profiles-restored","profile-loaded"):modal_expected=6
+                    elif name in ("profile-name","profile-name-v","profile-name-v1"):modal_expected=7
+                    elif name in ("studio-reopen","active-bare"):modal_expected=4
                     if gate.last_value(data,"MOROS MODAL")!=modal_expected:raise RuntimeError("Unexpected native dialog state")
                     expected_palette=2 if a.prefs=="restore" or name in ("mixed-void","studio-confirm","studio-resumed","studio-confirm-again","studio-applied","saved") or (a.prefs=="write" and name=="closed") else 1 if name in ("bare-bones","palette-row") else 0
+                    if a.prefs=="write" and name in ("profiles","profile-name","profile-name-v","profile-name-v1","profile-stored","profiles-closed","studio-reopen"):expected_palette=2
+                    if a.prefs=="write" and name in ("active-bare","active-applied","saved","closed"):expected_palette=1
+                    if a.prefs=="restore":expected_palette=2 if name in ("profile-loaded","profiles-closed","closed") else 1
+                    expected_profile=int(a.prefs=="restore" or (a.prefs=="write" and name in ("profile-stored","profiles-closed","studio-reopen","active-bare","active-applied","saved","closed")))
+                    if gate.last_value(data,"MOROS PROFILE USED")!=expected_profile or (expected_profile and gate.last_value(data,"MOROS PROFILE PALETTE")!=2):raise RuntimeError("Profile was not retained")
                     expected_finish=int(expected_palette!=0)
                     if (gate.last_value(data,"MOROS PALETTE"),gate.last_value(data,"MOROS FINISH"))!=(expected_palette,expected_finish):
                         raise RuntimeError("Appearance chunk unexpectedly modified another chunk")
@@ -153,7 +171,8 @@ def main():
                         import struct,zlib
                         start=1032*512;block=after[start:start+512]
                         if after[:start]!=before[:start] or after[start+512:]!=before[start+512:]:raise RuntimeError("Preference save modified unrelated sectors")
-                        if block[:8]!=b"MOROPF01" or struct.unpack_from("<Q",block,8)[0]!=1 or block[16:23]!=bytes([1,1,0,0,2,1,0]) or struct.unpack_from("<I",block,508)[0]!=zlib.crc32(block[:508]):raise RuntimeError("Invalid saved preferences")
+                        if block[:8]!=b"MOROPF01" or struct.unpack_from("<Q",block,8)[0]!=1 or block[16:23]!=bytes([1,1,0,0,1,1,0]) or struct.unpack_from("<I",block,508)[0]!=zlib.crc32(block[:508]):raise RuntimeError("Invalid saved preferences")
+                        if block[23]!=1 or block[24:56]!=bytes([1])+b"v1".ljust(24,b"\0")+bytes([1,1,0,0,2,1,0]) or any(block[56:508]):raise RuntimeError("Invalid saved profile record")
                 if a.library:
                     after=state.read_bytes()
                     if a.library=="restore":

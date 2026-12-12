@@ -30,3 +30,5 @@ The enhanced real guest gate exercises a Bare Bones whole preset with an indepen
 
 ## Personal appearance profiles
 Six user-named slots store the entire applied appearance. Settings > Profiles (F11) opens the native manager; loading, explicit replacement via name entry and confirmed deletion are supported. Names contain up to 23 printable ASCII characters. The existing two-sector preference journal now stores profiles in its reserved bytes, retaining the old record decoder path when no profile extension exists. F2 commits the active appearance and profiles together, while name-entry and deletion dialogs cannot commit via F2. Legacy active-only saves preserve existing slots. No new sectors or physical disk access. The six-slot limit is a review-build design decision, not an OS limit.
+
+The guest persistence witness now stores a named mixed Void appearance, switches the active identity to Bare Bones, saves once, checks exact journal bytes, cold-boots and loads the original mixed profile without altering the state disk. Profile operations are verified through native keyboard events and serial state.
