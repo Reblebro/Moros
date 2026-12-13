@@ -2,6 +2,7 @@
 #define MOROS_UI_H
 #include "moros_catalog.h"
 #include "moros_prefs.h"
+#include "moros_art.h"
 /* Built-in Voramnia surface, no toolkit, heap, filesystem or OS calls.
  * Catalog memory is owned by the host and must remain valid until rebound. */
 enum moros_view { MV_HOME, MV_LIBRARY, MV_ACCOUNTS, MV_EMULATION, MV_SETTINGS, MV_DOWNLOADS, MV_COUNT };
@@ -14,8 +15,12 @@ enum moros_modal { MM_NONE, MM_IMPORT, MM_DETAILS, MM_REMOVE, MM_STUDIO, MM_STUD
  * service. Entries are metadata only, never executable authorization. */
 typedef struct {const char *id,*title,*path;} moros_import_entry;
 typedef int (*moros_import_confirm)(void*,const moros_import_entry*);
+/* Nonblocking cache lookup. Provider chooses the closest available source size. */
+typedef int (*moros_art_lookup)(void*,const moros_game*,unsigned,unsigned,moros_image*);
 typedef struct {
     moros_catalog *catalog;
+    moros_art_lookup artwork;
+    void *artwork_ctx;
     const moros_import_entry *imports;
     size_t import_count,import_selected,detail_index;
     unsigned modal,modal_status;
@@ -46,6 +51,8 @@ typedef struct {
 typedef struct {
     void (*rect)(int,int,int,int,uint32_t);
     void (*text)(int,int,const char*,int,uint32_t);
+    moros_art_row row;
+    int (*visible)(int,int,int,int);
 } moros_painter;
 /* A host callback may accept a typed request only if the runtime actually exists.
  * No callback is installed by the current Voramnia review adapter. */
@@ -57,6 +64,7 @@ int moros_ui_request_close(moros_ui*);
 void moros_ui_bind(moros_ui*,const moros_game*,size_t);
 void moros_ui_bind_catalog(moros_ui*,moros_catalog*);
 void moros_ui_refresh_catalog(moros_ui*);
+void moros_ui_bind_artwork(moros_ui*,moros_art_lookup,void*);
 void moros_ui_bind_imports(moros_ui*,const moros_import_entry*,size_t,moros_import_confirm,void*);
 void moros_ui_library_state(moros_ui*,unsigned,unsigned,uint64_t);
 void moros_ui_bounds(const moros_ui*,int,int,int*,int*,int*,int*);

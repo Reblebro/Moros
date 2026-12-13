@@ -78,6 +78,7 @@ static void reset_selection(moros_ui*u){u->selected=0;u->status=MS_IDLE;}
 void moros_ui_init(moros_ui*u){
     if(!u)return;
     u->imports=0;u->import_count=0;u->import_selected=0;u->detail_index=0;u->modal=MM_NONE;u->modal_status=0;u->import_confirm=0;u->import_ctx=0;
+    u->artwork=0;u->artwork_ctx=0;
     u->catalog=0;u->games=0;u->count=0;u->selected=0;u->view=MV_HOME;u->filter=MOROS_ALL;
     u->revision=1;u->density=0;u->columns=0;u->art=1;u->expansive=1;u->palette=0;u->finish=0;u->type=0;u->accent=0;u->card_width=0;u->art_height=0;u->size_field=0;u->size_width=0;u->size_height=0;u->size_typing=0;u->accent_length=0;u->accent_hex[0]=0;u->studio_original=current(u);u->studio_row=0;u->studio_preset=0;u->studio_locks=0;u->studio_shuffle=0;u->launch_attempts=0;u->launch_accepted=0;u->pref_status=MPS_VOLATILE;u->pref_storage=0;u->pref_generation=0;u->library_generation=0;u->library_storage=0;u->library_status=MPS_VOLATILE;u->status=MS_IDLE;u->source=-1;u->query_length=0;
     moros_profiles_init(&u->profiles);u->profile_selected=0;u->profile_length=0;
@@ -121,6 +122,7 @@ void moros_ui_library_state(moros_ui*u,unsigned storage,unsigned status,uint64_t
     if(!u)return;
     u->library_storage=storage;u->library_status=status;u->library_generation=generation;bump(u);
 }
+void moros_ui_bind_artwork(moros_ui*u,moros_art_lookup lookup,void*ctx){if(!u)return;u->artwork=lookup;u->artwork_ctx=ctx;bump(u);}
 void moros_ui_bind_imports(moros_ui*u,const moros_import_entry*entries,size_t count,moros_import_confirm confirm,void*ctx){
     if(!u)return;
     u->imports=entries;u->import_count=entries&&confirm?count:0;u->import_confirm=confirm;u->import_ctx=ctx;u->import_selected=0;u->modal_status=0;bump(u);
@@ -545,7 +547,7 @@ static uint32_t mix(uint32_t a,uint32_t b,unsigned t){
 static void cosmic(const moros_painter*p,int x,int y,int w,int h,uint32_t seed){
     const uint32_t palette[]={0x55417e,0x24536e,0x663b6b,0x2e6659};
     uint32_t color=palette[seed%4u];
-    if(w<20||h<16)return;
+    if(w<20||h<16||(p->visible&&!p->visible(x,y,w,h)))return;
     int j=0;
     while(j<h){
         unsigned t=(unsigned)(j<h/2?j:h-j)*110u/(unsigned)(h/2);
@@ -786,9 +788,21 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
         p->rect(x+4,y+4,3,ch-8,sel?ACCENT:EDGE);
         const char*source=g->source>=MOROS_STEAM&&g->source<=MOROS_LOCAL?sources[g->source]:"UNKNOWN";
         if(!u->density){
-            if(u->art)cosmic(p,x+9,y+4,cw-15,l.ah,hash_id(g->id));
-            else rounded(p,theme,x+9,y+4,cw-15,l.ah,PANEL);
-            textfit(p,x+15,y+12,source,1,cw-30,u->art&&u->palette==5?0xfaf7f0:INK);
+            int ax=x+9,ay=y+4,aw=cw-15,ah=l.ah;
+            if(!p->visible||p->visible(ax,ay,aw,ah)){
+                int drawn=0;
+                if(u->art&&u->artwork&&p->row){
+                    moros_image image={0};
+                    if(u->artwork(u->artwork_ctx,g,(unsigned)aw,(unsigned)ah,&image)){
+                        rounded(p,theme,ax,ay,aw,ah,PANEL);
+                        drawn=moros_art_draw(&image,ax,ay,aw,ah,p->row);
+                    }
+                }
+                if(!drawn&&u->art)cosmic(p,ax,ay,aw,ah,hash_id(g->id));
+                else if(!drawn)rounded(p,theme,ax,ay,aw,ah,PANEL);
+            }
+            rounded(p,theme,x+12,y+8,min(cw-24,96),15,PANEL);
+            textfit(p,x+15,y+12,source,1,min(cw-30,90),INK);
             textfit(p,x+13,y+l.ah+12,g->title,1,cw-34,INK);
             textfit(p,x+13,y+l.ah+29,u->catalog?moros_platform_name(u->catalog->fields[indices[i]].platform):source,1,cw-86,DIM);
             textfit(p,x+cw-65,y+l.ah+29,g->installed?"LOCAL":"REMOTE",1,58,ACCENT_TEXT);

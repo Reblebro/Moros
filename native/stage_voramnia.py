@@ -75,20 +75,32 @@ static int pref_flush(void*c){struct state_io*io=c;return io->flush(io->ctx);}
     patch("src/kernel.c","if(d.notes_open){if(!keyboard_editor_byte","if(d.notes_open||d.moros_open){if(!keyboard_editor_byte")
     patch("src/kernel.c"," if(ch){if(!desktop_note_char"," if(d.moros_open){if(ch)moros_ui_char(&d.moros,ch,d.w,d.h,0,0);\n#ifdef MOROS_VM_PREFS\n else if(a==SAVE&&d.moros.view==MV_SETTINGS&&disk)moros_ui_save_preferences(&d.moros,&pref_io);\n else if(a==SAVE&&disk&&!d.moros.modal&&d.moros.library_storage&&(d.moros.view==MV_HOME||d.moros.view==MV_LIBRARY||d.moros.view==MV_EMULATION)){uint64_t g=d.moros.library_generation;int r=moros_library_save(&library_io,&moros_library,&moros_scratch,library_workspace,sizeof library_workspace,&g);moros_ui_library_state(&d.moros,1,r==1?MPS_SAVED:MPS_ERROR,g);}\n#endif\n else desktop_action(&d,a);}\n else if(ch){if(!desktop_note_char")
     patch("src/kernel.c",'log("VORAMNIA: INPUT APPLIED\\r\\n");','value("VORAMNIA: MOROS OPEN ",d.moros_open);value("VORAMNIA: MOROS VIEW ",d.moros.view);value("VORAMNIA: MOROS QUERY LENGTH ",d.moros.query_length);value("VORAMNIA: MOROS DENSITY ",d.moros.density);value("VORAMNIA: MOROS PREF STATUS ",d.moros.pref_status);value("VORAMNIA: MOROS PREF GENERATION ",d.moros.pref_generation);value("VORAMNIA: MOROS LIBRARY GENERATION ",d.moros.library_generation);value("VORAMNIA: MOROS LIBRARY COUNT ",d.moros.count);value("VORAMNIA: MOROS LIBRARY STATUS ",d.moros.library_status);value("VORAMNIA: MOROS MODAL ",d.moros.modal);value("VORAMNIA: MOROS PALETTE ",d.moros.palette);value("VORAMNIA: MOROS FINISH ",d.moros.finish);value("VORAMNIA: MOROS PROFILE USED ",d.moros.profiles.slot[0].used);value("VORAMNIA: MOROS PROFILE PALETTE ",d.moros.profiles.slot[0].appearance.palette);value("VORAMNIA: MOROS ACCENT ",d.moros.accent);value("VORAMNIA: MOROS PROFILE ACCENT ",d.moros.profiles.slot[0].appearance.accent);value("VORAMNIA: MOROS FIRST FAVORITE ",d.moros.count?d.moros.games[0].favorite:0);log("VORAMNIA: INPUT APPLIED\\r\\n");')
+    patch("src/graphics.c","static void text(int x,int y",'''static int moros_visible(int x,int y,int w,int h){return x<cx1&&y<cy1&&x+w>cx0&&y+h>cy0;}
+static void moros_row(int x,int y,const uint32_t*p,int n){
+ if(y<cy0||y>=cy1)return;
+ if(x<cx0){int skip=cx0-x;if(skip>=n)return;p+=skip;n-=skip;x=cx0;}
+ if(x+n>cx1)n=cx1-x;
+ if(n<=0)return;
+ volatile uint32_t*q=(volatile uint32_t*)(uintptr_t)fb->framebuffer+(size_t)y*fb->stride+x;
+ writes+=(uint64_t)n;
+ if(fb->format==1)for(int i=0;i<n;i++)q[i]=p[i]&0xffffffu;
+ else for(int i=0;i<n;i++)q[i]=pixel(p[i]);
+}
+static void text(int x,int y''')
     patch("src/graphics.c",'text(w-SETTINGS_BUTTON_W-NOTES_BUTTON_W+8,12,"NOTES",2,0xe5e8f6);','text(w-SETTINGS_BUTTON_W-NOTES_BUTTON_W+8,12,"NOTES",2,0xe5e8f6);rect(w-SETTINGS_BUTTON_W-NOTES_BUTTON_W-104,4,100,32,0x292542);text(w-SETTINGS_BUTTON_W-NOTES_BUTTON_W-94,12,"MOROS",2,0x80d9e9);')
-    patch("src/graphics.c","if(d->notes_open)notes_draw(d);if(d->mouse_visible)","if(d->notes_open)notes_draw(d);if(d->moros_open){const moros_painter p={rect,text};moros_ui_draw(&d->moros,w,h,&p);}if(d->mouse_visible)")
+    patch("src/graphics.c","if(d->notes_open)notes_draw(d);if(d->mouse_visible)","if(d->notes_open)notes_draw(d);if(d->moros_open){const moros_painter p={rect,text,moros_row,moros_visible};moros_ui_draw(&d->moros,w,h,&p);}if(d->mouse_visible)")
     patch("src/graphics.c","if(old->w!=d->w||old->h!=d->h){draw_desktop","if(old->w!=d->w||old->h!=d->h){draw_desktop")
     patch("src/graphics.c","fb=b;writes=0;if(old->notes_open","fb=b;writes=0;if(old->moros_open!=d->moros_open||(d->moros_open&&old->moros.revision!=d->moros.revision)){int x,y,w,h,ox,oy,ow,oh;moros_ui_bounds(&d->moros,d->w,d->h,&x,&y,&w,&h);moros_ui_bounds(&old->moros,d->w,d->h,&ox,&oy,&ow,&oh);if(old->moros_open&&d->moros_open&&(x!=ox||y!=oy||w!=ow||h!=oh))region(d,ox,oy,ow,oh);region(d,d->moros_open?x:ox,d->moros_open?y:oy,d->moros_open?w:ow,d->moros_open?h:oh);}if(old->notes_open")
     patch("src/virtio_state.c","return ((s>=1&&s<=4)||s==6)&&operation(1,s,(void*)p);",'''#ifdef MOROS_VM_PREFS
  if(s>=1032u&&s<2048u)return operation(1,s,(void*)p);
 #endif
  return ((s>=1&&s<=4)||s==6)&&operation(1,s,(void*)p);'''.replace("#ifdef","\n#ifdef"))
-    patch("Makefile","SOURCES := boot desktop graphics","SOURCES := moros_native moros_catalog moros_prefs moros_library_store moros_ui boot desktop graphics")
+    patch("Makefile","SOURCES := boot desktop graphics","SOURCES := moros_native moros_catalog moros_prefs moros_library_store moros_art moros_ui boot desktop graphics")
     patch("Makefile","CFLAGS += -DVORAMNIA_VM_STORAGE","CFLAGS += -DVORAMNIA_VM_STORAGE\nifeq ($(MOROS_VM_PREFS),1)\nCFLAGS += -DMOROS_VM_PREFS\nendif")
     patch("Makefile",'\"$(VM_STORAGE)\" > build/.mode.new','\"$(VM_STORAGE):$(MOROS_VM_PREFS)\" > build/.mode.new')
     # All host targets that link desktop must link the two new modules.
-    f=root/"Makefile";changes[f]=changes[f].replace("src/desktop.c","src/desktop.c src/moros_native.c src/moros_catalog.c src/moros_prefs.c src/moros_library_store.c src/moros_ui.c")
-    for name in ("moros_native.h","moros_native.c","moros_catalog.h","moros_catalog.c","moros_prefs.h","moros_prefs.c","moros_library_store.h","moros_library_store.c","moros_ui.h","moros_ui.c"):
+    f=root/"Makefile";changes[f]=changes[f].replace("src/desktop.c","src/desktop.c src/moros_native.c src/moros_catalog.c src/moros_prefs.c src/moros_library_store.c src/moros_art.c src/moros_ui.c")
+    for name in ("moros_native.h","moros_native.c","moros_catalog.h","moros_catalog.c","moros_prefs.h","moros_prefs.c","moros_library_store.h","moros_library_store.c","moros_art.h","moros_art.c","moros_ui.h","moros_ui.c"):
         dest=root/"src"/name
         if dest.exists():raise ValueError("Refusing to overwrite "+name)
         changes[dest]=(HERE/name).read_text(encoding="utf-8")

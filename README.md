@@ -63,3 +63,5 @@ Enter six RGB hex digits in Settings > Custom Accent (F9), preview a swatch and 
 
 ## Adaptive cards and performance
 Exact pixel geometry with screen-fit limits, persistent profile dimensions, procedural destination-resolution artwork, linear-time planet edges, adaptive star budgets, and window-region redraw. Native external cover-art decoding/provider integration is still pending.
+
+Native decoded cover artwork support now includes aspect-preserving fit, area-filtered downsizing, bilinear enlargement and clipped framebuffer row output. The provider must supply decoded cached pixels; production filesystem/store art providers remain pending.

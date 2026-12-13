@@ -18,7 +18,7 @@ int main(void){
     moros_ui u;moros_ui_init(&u);
     const moros_game games[]={{"a","Alpha","", "42",MOROS_STEAM,MOROS_STEAM_CLIENT,1,0},{"b","Beta","",0,MOROS_LOCAL,MOROS_EMULATION,1,1}};
     moros_ui_bind(&u,games,2);
-    moros_painter p={rect,text};
+    moros_painter p={rect,text,0,0};
     const int sizes[][2]={{640,480},{1280,800},{2560,1440}};
     for(unsigned j=0;j<3;j++){
         W=sizes[j][0];H=sizes[j][1];
