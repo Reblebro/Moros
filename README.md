@@ -68,3 +68,6 @@ Native decoded cover artwork support now includes aspect-preserving fit, area-fi
 
 ## Control Center
 35 real settings across eight categories, in a single native descriptor-driven surface. Global behavior is independent of appearance profiles. Draft/apply/discard, contextual descriptions, configurable artwork and page budgets, input, privacy and diagnostics. Existing storage journal and no added runtime dependencies. Open All Settings from Settings (Down).
+
+## Densify
+Compact settings window, responsive two-column controls and larger QHD game title typography.

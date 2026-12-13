@@ -52,10 +52,11 @@ int main(void){
     for(unsigned i=0;i<4;i++)moros_ui_key(&u,MK_NEXT,W,H,0,0);
     assert(u.view==MV_SETTINGS);
     /* At 2560x1440, expansive window starts at (180,130), content x=326. */
-    moros_ui_click(&u,W,H,350,292,0,0);assert(u.columns==1);
-    moros_ui_click(&u,W,H,350,342,0,0);assert(u.art==0);
+    int sx,sy,sw,sh;moros_ui_bounds(&u,W,H,&sx,&sy,&sw,&sh);
+    moros_ui_click(&u,W,H,sx+166,sy+162,0,0);assert(u.columns==1);
+    moros_ui_click(&u,W,H,sx+166,sy+212,0,0);assert(u.art==0);
     moros_ui_draw(&u,W,H,&p);
-    moros_ui_click(&u,W,H,350,392,0,0);assert(!u.expansive);
+    moros_ui_click(&u,W,H,sx+166,sy+262,0,0);assert(!u.expansive);
     moros_ui_draw(&u,W,H,&p);
     moros_ui_key(&u,MK_NEXT,W,H,0,0);assert(u.view==MV_DOWNLOADS);
     moros_ui_draw(&u,W,H,&p);
@@ -172,4 +173,11 @@ int main(void){
     }
     assert(changed==35);
     moros_ui_key(&u,MK_ENTER,W,H,0,0);assert(u.controls&&moros_controls_valid(u.controls));
+    moros_ui_init(&u);u.view=MV_SETTINGS;W=2560;H=1440;
+    moros_ui_bounds(&u,W,H,&sx,&sy,&sw,&sh);assert(sw<=1120&&sh<=620);
+    moros_ui_key(&u,MK_DOWN,W,H,0,0);
+    moros_ui_click(&u,W,H,sx+146+12+170+8,sy+90+34+8,0,0);assert(u.control_category==1);
+    moros_ui_click(&u,W,H,sx+146+12+(sw-160-24)/2+10,sy+90+34+56+6+10,0,0);
+    assert(u.control_row==1&&(u.control_draft&MOPT_HIDE_REMOTE));
+    moros_ui_draw(&u,W,H,&p);
 }
