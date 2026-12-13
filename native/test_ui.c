@@ -121,4 +121,19 @@ int main(void){
     moros_ui_key(&u,MK_ESCAPE,W,H,0,0);
     moros_ui_key(&u,MK_FAVORITE,W,H,0,0);moros_ui_key(&u,MK_FAVORITE,W,H,0,0);assert(!u.accent);
     moros_ui_key(&u,MK_DETAILS,W,H,0,0);moros_ui_key(&u,MK_ENTER,W,H,0,0);assert(u.accent==0x1ff44aau);
+    moros_ui_init(&u);u.view=MV_SETTINGS;
+    moros_ui_key(&u,MK_UP,W,H,0,0);assert(u.modal==MM_CARD_SIZE);
+    for(const char*s="352";*s;s++)moros_ui_char(&u,(unsigned char)*s,W,H,0,0);
+    moros_ui_key(&u,MK_NEXT,W,H,0,0);
+    for(const char*s="240";*s;s++)moros_ui_char(&u,(unsigned char)*s,W,H,0,0);
+    moros_ui_draw(&u,W,H,&p);moros_ui_key(&u,MK_ENTER,W,H,0,0);
+    assert(!u.modal&&u.card_width==352&&u.art_height==240);
+    moros_ui_bind(&u,games,2);u.view=MV_LIBRARY;
+    const unsigned widths[]={144,192,352,512,1024},heights[]={48,62,240,512,1024};
+    for(unsigned j=0;j<3;j++){W=sizes[j][0];H=sizes[j][1];
+        for(unsigned a=0;a<5;a++)for(unsigned b=0;b<5;b++){
+            u.card_width=widths[a];u.art_height=heights[b];
+            moros_ui_draw(&u,W,H,&p);
+        }
+    }
 }

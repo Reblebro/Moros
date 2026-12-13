@@ -60,3 +60,6 @@ Six named, reusable appearance slots with native swatch previews, load, explicit
 
 ## Custom accent colors
 Enter six RGB hex digits in Settings > Custom Accent (F9), preview a swatch and apply or reset. Active appearance and each saved profile retain their chosen accent. Native journal layout grows only within existing reserved bytes.
+
+## Adaptive cards and performance
+Exact pixel geometry with screen-fit limits, persistent profile dimensions, procedural destination-resolution artwork, linear-time planet edges, adaptive star budgets, and window-region redraw. Native external cover-art decoding/provider integration is still pending.

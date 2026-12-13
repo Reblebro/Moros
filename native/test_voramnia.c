@@ -38,5 +38,16 @@ int main(void){
     FILE*f=fopen("moros-native-1440p-fixture.ppm","wb");assert(f);
     fprintf(f,"P6\n2560 1440\n255\n");
     for(unsigned long i=0;i<n;i++){uint32_t v=pixels[i];fputc((v>>16)&255,f);fputc((v>>8)&255,f);fputc(v&255,f);}
+    assert(!fclose(f));
+    /* An ordinary Moros selection redraw may not repaint outside its window. */
+    old=d;moros_ui_key(&d.moros,MK_RIGHT,d.w,d.h,0,0);
+    redraw_desktop(&b,&old,&d);uint64_t partial=graphics_writes();
+    draw_desktop(&b,&d);uint64_t full=graphics_writes();
+    printf("Moros QHD selection writes: partial=%llu full=%llu\n",(unsigned long long)partial,(unsigned long long)full);
+    assert(partial>0&&partial<full);
+    d.moros.card_width=352;d.moros.art_height=240;draw_desktop(&b,&d);
+    f=fopen("moros-native-1440p-adaptive.ppm","wb");assert(f);
+    fprintf(f,"P6\n2560 1440\n255\n");
+    for(unsigned long i=0;i<n;i++){uint32_t v=pixels[i];fputc((v>>16)&255,f);fputc((v>>8)&255,f);fputc(v&255,f);}
     assert(!fclose(f));free(pixels);return 0;
 }

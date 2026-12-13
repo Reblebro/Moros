@@ -8,7 +8,7 @@ enum moros_view { MV_HOME, MV_LIBRARY, MV_ACCOUNTS, MV_EMULATION, MV_SETTINGS, M
 enum moros_key { MK_NEXT, MK_PREV, MK_UP, MK_DOWN, MK_LEFT, MK_RIGHT, MK_ENTER, MK_ESCAPE, MK_FAVORITE, MK_IMPORT, MK_DETAILS };
 enum moros_status { MS_IDLE, MS_NO_GAME, MS_RUNTIME_UNAVAILABLE, MS_REQUEST_REJECTED, MS_REQUEST_ACCEPTED, MS_IMPORT_OK, MS_IMPORT_FAILED, MS_REMOVED };
 enum moros_pref_status { MPS_VOLATILE, MPS_READY, MPS_DIRTY, MPS_SAVED, MPS_ERROR };
-enum moros_modal { MM_NONE, MM_IMPORT, MM_DETAILS, MM_REMOVE, MM_STUDIO, MM_STUDIO_CONFIRM, MM_PROFILES, MM_PROFILE_NAME, MM_PROFILE_DELETE, MM_ACCENT };
+enum moros_modal { MM_NONE, MM_IMPORT, MM_DETAILS, MM_REMOVE, MM_STUDIO, MM_STUDIO_CONFIRM, MM_PROFILES, MM_PROFILE_NAME, MM_PROFILE_DELETE, MM_ACCENT, MM_CARD_SIZE };
 /* Immutable provider-owned snapshot of local regular-file candidates.
  * confirm must revalidate the selected file against the current native file
  * service. Entries are metadata only, never executable authorization. */
@@ -26,6 +26,8 @@ typedef struct {
     unsigned view, filter, revision, density, status;
     unsigned columns, art, expansive, palette, finish, type;
     uint32_t accent;
+    unsigned card_width,art_height,size_field,size_width,size_height;
+    unsigned size_typing;
     unsigned accent_length;
     char accent_hex[7];
     moros_preferences studio_original;
@@ -57,6 +59,7 @@ void moros_ui_bind_catalog(moros_ui*,moros_catalog*);
 void moros_ui_refresh_catalog(moros_ui*);
 void moros_ui_bind_imports(moros_ui*,const moros_import_entry*,size_t,moros_import_confirm,void*);
 void moros_ui_library_state(moros_ui*,unsigned,unsigned,uint64_t);
+void moros_ui_bounds(const moros_ui*,int,int,int*,int*,int*,int*);
 void moros_ui_draw(const moros_ui*,int,int,const moros_painter*);
 int moros_ui_key(moros_ui*,enum moros_key,int,int,moros_dispatch,void*);
 void moros_ui_char(moros_ui*,unsigned char,int,int,moros_dispatch,void*);

@@ -20,27 +20,27 @@ static const moros_style palettes[8]={
 #define ACCENT_TEXT (theme->accent_text)
 static const char*const preset_names[]={"COSMIC","BARE BONES","VOID","AURORA","BLUEPRINT","PORCELAIN","EMBER","MONOLITH"};
 static const moros_preferences presets[8]={
- {0,0,1,1,0,0,0,0},{1,1,0,0,1,1,0,0},{1,1,0,1,2,0,0,0},
- {0,3,1,1,3,0,0,0},{0,4,0,1,4,1,0,0},{0,2,0,1,5,0,1,0},
- {0,2,1,0,6,0,1,0},{1,1,0,1,7,1,1,0}
+ {0,0,1,1,0,0,0,0,0,0},{1,1,0,0,1,1,0,0,0,0},{1,1,0,1,2,0,0,0,0,0},
+ {0,3,1,1,3,0,0,0,0,0},{0,4,0,1,4,1,0,0,0,0},{0,2,0,1,5,0,1,0,0,0},
+ {0,2,1,0,6,0,1,0,0,0},{1,1,0,1,7,1,1,0,0,0}
 };
 static const char*const chunk_names[]={"ENTIRE MOROS","PALETTE","CARD LAYOUT","ARTWORK","WINDOW","SURFACE","TYPOGRAPHY"};
 static moros_preferences current(const moros_ui*u){
-    moros_preferences p={u->density,u->columns,u->art,u->expansive,u->palette,u->finish,u->type,u->accent};return p;
+    moros_preferences p={u->density,u->columns,u->art,u->expansive,u->palette,u->finish,u->type,u->accent,u->card_width,u->art_height};return p;
 }
 static void assign(moros_ui*u,moros_preferences p){
     u->density=p.density;u->columns=p.columns;u->art=p.art;u->expansive=p.expansive;
-    u->palette=p.palette;u->finish=p.finish;u->type=p.type;u->accent=p.accent;
+    u->palette=p.palette;u->finish=p.finish;u->type=p.type;u->accent=p.accent;u->card_width=p.card_width;u->art_height=p.art_height;
 }
 static int equal(moros_preferences a,moros_preferences b){
-    return a.density==b.density&&a.columns==b.columns&&a.art==b.art&&a.expansive==b.expansive&&a.palette==b.palette&&a.finish==b.finish&&a.type==b.type&&a.accent==b.accent;
+    return a.density==b.density&&a.columns==b.columns&&a.art==b.art&&a.expansive==b.expansive&&a.palette==b.palette&&a.finish==b.finish&&a.type==b.type&&a.accent==b.accent&&a.card_width==b.card_width&&a.art_height==b.art_height;
 }
 static int chunk_equal(moros_preferences a,moros_preferences b,unsigned n){
-    switch(n){case 1:return a.palette==b.palette&&a.accent==b.accent;case 2:return a.density==b.density&&a.columns==b.columns;case 3:return a.art==b.art;case 4:return a.expansive==b.expansive;case 5:return a.finish==b.finish;case 6:return a.type==b.type;default:return equal(a,b);}
+    switch(n){case 1:return a.palette==b.palette&&a.accent==b.accent;case 2:return a.density==b.density&&a.columns==b.columns&&a.card_width==b.card_width&&a.art_height==b.art_height;case 3:return a.art==b.art;case 4:return a.expansive==b.expansive;case 5:return a.finish==b.finish;case 6:return a.type==b.type;default:return equal(a,b);}
 }
 static void chunk_apply(moros_ui*u,unsigned n,unsigned preset){
     moros_preferences p=current(u),s=presets[preset%8];
-    switch(n){case 1:p.palette=s.palette;p.accent=s.accent;break;case 2:p.density=s.density;p.columns=s.columns;break;case 3:p.art=s.art;break;case 4:p.expansive=s.expansive;break;case 5:p.finish=s.finish;break;case 6:p.type=s.type;break;default:p=s;break;}
+    switch(n){case 1:p.palette=s.palette;p.accent=s.accent;break;case 2:p.density=s.density;p.columns=s.columns;p.card_width=s.card_width;p.art_height=s.art_height;break;case 3:p.art=s.art;break;case 4:p.expansive=s.expansive;break;case 5:p.finish=s.finish;break;case 6:p.type=s.type;break;default:p=s;break;}
     assign(u,p);
 }
 static unsigned chunk_match(const moros_ui*u,unsigned n){
@@ -49,19 +49,28 @@ static unsigned chunk_match(const moros_ui*u,unsigned n){
     return 8;
 }
 #define MAX_ROWS 12
-#define MAX_CARDS 48
-typedef struct {int x,y,w,h,bx,bw,ry,rh,rows,cols,cw;} layout;
+#define MAX_CARDS 144
+typedef struct {int x,y,w,h,bx,bw,ry,rh,rows,cols,cw,ah;} layout;
 static int min(int a,int b){return a<b?a:b;}
 static layout measure(int w,int h,const moros_ui*u){
     layout l;
     l.w=min(u->expansive?2200:1360,w-32);l.h=min(u->expansive?1180:860,h-96);
     l.x=(w-l.w)/2;l.y=(h-l.h)/2;
     l.bx=l.x+146;l.bw=l.w-160;l.ry=l.y+124;
-    int fit=min(4,l.bw/230);if(fit<1)fit=1;
+    int target=u->card_width?(int)u->card_width+6:230;
+    int fit=min(u->card_width?12:4,l.bw/target);if(fit<1)fit=1;
     l.cols=u->density?1:(u->columns?min((int)u->columns,fit):fit);
-    l.cw=l.bw/l.cols;l.rh=u->density?36:124;
+    l.cw=l.bw/l.cols;
+    if(!u->density&&u->card_width)l.cw=min(l.cw,target);
+    int room=l.y+l.h-70-l.ry;
+    l.ah=min(u->art_height?(int)u->art_height:62,room-62);
+    if(l.ah<16)l.ah=16;
+    l.rh=u->density?36:l.ah+62;
     l.rows=min(MAX_ROWS,(l.y+l.h-70-l.ry)/l.rh);if(l.rows<1)l.rows=1;
     return l;
+}
+void moros_ui_bounds(const moros_ui*u,int w,int h,int*x,int*y,int*width,int*height){
+    layout l=measure(w,h,u);*x=l.x;*y=l.y;*width=l.w;*height=l.h;
 }
 static size_t page_capacity(layout l){return (size_t)l.rows*(size_t)l.cols;}
 static void bump(moros_ui*u){u->revision++;}
@@ -70,7 +79,7 @@ void moros_ui_init(moros_ui*u){
     if(!u)return;
     u->imports=0;u->import_count=0;u->import_selected=0;u->detail_index=0;u->modal=MM_NONE;u->modal_status=0;u->import_confirm=0;u->import_ctx=0;
     u->catalog=0;u->games=0;u->count=0;u->selected=0;u->view=MV_HOME;u->filter=MOROS_ALL;
-    u->revision=1;u->density=0;u->columns=0;u->art=1;u->expansive=1;u->palette=0;u->finish=0;u->type=0;u->accent=0;u->accent_length=0;u->accent_hex[0]=0;u->studio_original=current(u);u->studio_row=0;u->studio_preset=0;u->studio_locks=0;u->studio_shuffle=0;u->launch_attempts=0;u->launch_accepted=0;u->pref_status=MPS_VOLATILE;u->pref_storage=0;u->pref_generation=0;u->library_generation=0;u->library_storage=0;u->library_status=MPS_VOLATILE;u->status=MS_IDLE;u->source=-1;u->query_length=0;
+    u->revision=1;u->density=0;u->columns=0;u->art=1;u->expansive=1;u->palette=0;u->finish=0;u->type=0;u->accent=0;u->card_width=0;u->art_height=0;u->size_field=0;u->size_width=0;u->size_height=0;u->size_typing=0;u->accent_length=0;u->accent_hex[0]=0;u->studio_original=current(u);u->studio_row=0;u->studio_preset=0;u->studio_locks=0;u->studio_shuffle=0;u->launch_attempts=0;u->launch_accepted=0;u->pref_status=MPS_VOLATILE;u->pref_storage=0;u->pref_generation=0;u->library_generation=0;u->library_storage=0;u->library_status=MPS_VOLATILE;u->status=MS_IDLE;u->source=-1;u->query_length=0;
     moros_profiles_init(&u->profiles);u->profile_selected=0;u->profile_length=0;
     for(unsigned i=0;i<sizeof u->profile_name;i++)u->profile_name[i]=0;
     for(unsigned i=0;i<sizeof u->query;i++)u->query[i]=0;
@@ -88,7 +97,7 @@ void moros_ui_load_preferences(moros_ui*u,const moros_pref_io*io){
     bump(u);
 }
 void moros_ui_save_preferences(moros_ui*u,const moros_pref_io*io){
-    if(!u||!io||!u->pref_storage||u->modal==MM_STUDIO||u->modal==MM_STUDIO_CONFIRM||u->modal==MM_PROFILE_NAME||u->modal==MM_PROFILE_DELETE||u->modal==MM_ACCENT)return;
+    if(!u||!io||!u->pref_storage||u->modal==MM_STUDIO||u->modal==MM_STUDIO_CONFIRM||u->modal==MM_PROFILE_NAME||u->modal==MM_PROFILE_DELETE||u->modal==MM_ACCENT||u->modal==MM_CARD_SIZE)return;
     moros_preferences pref=current(u);
     uint64_t gen=0;
     if(moros_prefs_save_all(io,&pref,&u->profiles,&gen)==1){u->pref_generation=gen;u->pref_status=MPS_SAVED;}
@@ -149,6 +158,22 @@ static void changed_library(moros_ui*u){
     u->library_status=u->library_storage?MPS_DIRTY:MPS_VOLATILE;
 }
 static void close_modal(moros_ui*u){u->modal=MM_NONE;u->modal_status=0;bump(u);}
+static void size_open(moros_ui*u){
+    u->size_width=u->card_width;u->size_height=u->art_height;
+    u->size_field=0;u->size_typing=0;u->modal=MM_CARD_SIZE;u->modal_status=0;bump(u);
+}
+static void size_apply(moros_ui*u){
+    if((u->size_width&&(u->size_width<144||u->size_width>1024))||(u->size_height&&(u->size_height<48||u->size_height>1024))){u->modal_status=1;bump(u);return;}
+    u->card_width=u->size_width;u->art_height=u->size_height;close_modal(u);preference_changed(u);
+}
+static void size_select(moros_ui*u,unsigned field){u->size_field=field;u->size_typing=0;u->modal_status=0;bump(u);}
+static void size_adjust(moros_ui*u,int direction){
+    unsigned*value=u->size_field?&u->size_height:&u->size_width;
+    unsigned low=u->size_field?48u:144u;
+    if(direction>0)*value=*value==0?low:(*value>=1008?1024:*value+16);
+    else *value=*value<=low+15?0:*value-16;
+    u->size_typing=0;u->modal_status=0;bump(u);
+}
 static int hex_digit(unsigned char c){
     if(c>='0'&&c<='9')return c-'0';
     if(c>='A'&&c<='F')return c-'A'+10;
@@ -211,7 +236,7 @@ static void studio_close(moros_ui*u){
 }
 int moros_ui_request_close(moros_ui*u){
     if(!u)return 1;
-    if(u->modal==MM_ACCENT){close_modal(u);return 0;}
+    if(u->modal==MM_ACCENT||u->modal==MM_CARD_SIZE){close_modal(u);return 0;}
     if(u->modal==MM_PROFILE_NAME||u->modal==MM_PROFILE_DELETE){profiles_open(u);return 0;}
     if(u->modal==MM_STUDIO){studio_close(u);return 0;}
     if(u->modal==MM_STUDIO_CONFIRM){u->modal=MM_STUDIO;bump(u);return 0;}
@@ -272,6 +297,13 @@ static void activate(moros_ui*u,moros_dispatch send,void*ctx){
 }
 int moros_ui_key(moros_ui*u,enum moros_key key,int w,int h,moros_dispatch send,void*ctx){
     if(!u)return 0;
+    if(u->modal==MM_CARD_SIZE){
+        if(key==MK_ENTER)size_apply(u);else if(key==MK_ESCAPE)close_modal(u);
+        else if(key==MK_UP||key==MK_DOWN||key==MK_NEXT)size_select(u,u->size_field^1u);
+        else if(key==MK_LEFT||key==MK_RIGHT)size_adjust(u,key==MK_RIGHT?1:-1);
+        else if(key==MK_FAVORITE){u->size_width=0;u->size_height=0;u->size_typing=0;bump(u);}
+        return 0;
+    }
     if(u->modal==MM_ACCENT){if(key==MK_ENTER)accent_apply(u);else if(key==MK_ESCAPE)close_modal(u);else if(key==MK_FAVORITE)accent_reset(u);else if(key==MK_LEFT){u->accent_length=0;u->accent_hex[0]=0;bump(u);}return 0;}
     if(u->modal==MM_PROFILE_NAME){
         if(key==MK_ENTER)profile_store(u);else if(key==MK_ESCAPE)profiles_open(u);
@@ -313,6 +345,7 @@ int moros_ui_key(moros_ui*u,enum moros_key key,int w,int h,moros_dispatch send,v
     }
     if(key==MK_ESCAPE)return 1;
     if(key==MK_NEXT||key==MK_PREV){set_view(u,(u->view+MV_COUNT+(key==MK_NEXT?1u:MV_COUNT-1u))%MV_COUNT);return 0;}
+    if(u->view==MV_SETTINGS&&key==MK_UP){size_open(u);return 0;}
     if(u->view==MV_SETTINGS&&key==MK_FAVORITE){accent_open(u);return 0;}
     if(u->view==MV_SETTINGS&&key==MK_DETAILS){profiles_open(u);return 0;}
     if(u->view==MV_SETTINGS&&key==MK_IMPORT){open_studio(u);return 0;}
@@ -338,6 +371,16 @@ int moros_ui_key(moros_ui*u,enum moros_key key,int w,int h,moros_dispatch send,v
 void moros_ui_char(moros_ui*u,unsigned char c,int w,int h,moros_dispatch send,void*ctx){
     if(!u)return;
     if(c=='\n'){moros_ui_key(u,MK_ENTER,w,h,send,ctx);return;}
+    if(u->modal==MM_CARD_SIZE){
+        unsigned*v=u->size_field?&u->size_height:&u->size_width;
+        if(c==8){*v/=10;u->size_typing=1;}
+        else if(c>='0'&&c<='9'){
+            unsigned next=(u->size_typing?*v:0)*10+(unsigned)(c-'0');
+            if(next>9999)return;
+            *v=next;u->size_typing=1;
+        }else return;
+        u->modal_status=0;bump(u);return;
+    }
     if(u->modal==MM_ACCENT){
         if(c==8&&u->accent_length)u->accent_length--;
         else if(hex_digit(c)>=0&&u->accent_length<6)u->accent_hex[u->accent_length++]=(char)c;
@@ -360,6 +403,15 @@ static int hit(int x,int y,int a,int b,int w,int h){return x>=a&&x<a+w&&y>=b&&y<
 int moros_ui_click(moros_ui*u,int w,int h,int x,int y,moros_dispatch send,void*ctx){
     if(!u)return 0;
     layout l=measure(w,h,u);
+    if(u->modal==MM_CARD_SIZE){
+        int x0=l.bx,y0=l.y+90,by=l.y+l.h-50;
+        if(hit(x,y,x0+12,by,100,24))size_apply(u);
+        else if(hit(x,y,x0+l.bw-86,by,74,24))close_modal(u);
+        else if(hit(x,y,x0+120,by,100,24)){u->size_width=0;u->size_height=0;u->size_typing=0;bump(u);}
+        else if(hit(x,y,x0+12,y0+54,l.bw-24,34))size_select(u,0);
+        else if(hit(x,y,x0+12,y0+100,l.bw-24,34))size_select(u,1);
+        return 0;
+    }
     if(u->modal==MM_ACCENT){
         int mx=l.bx,my=l.y+90,mw=l.bw,mh=l.h-104,by=my+mh-36;
         if(hit(x,y,mx+12,by,84,24))accent_apply(u);
@@ -419,6 +471,7 @@ int moros_ui_click(moros_ui*u,int w,int h,int x,int y,moros_dispatch send,void*c
         if(hit(x,y,l.x+10,l.y+l.h-48,120,26)){open_studio(u);return 0;}
         if(hit(x,y,l.bx+192,l.y+100,180,34)){profiles_open(u);return 0;}
         if(hit(x,y,l.bx+192,l.y+200,180,34)){accent_open(u);return 0;}
+        if(hit(x,y,l.bx+192,l.y+250,180,34)){size_open(u);return 0;}
         if(hit(x,y,l.bx,l.y+100,180,34))u->density=!u->density;
         else if(hit(x,y,l.bx,l.y+150,180,34))u->columns=(u->columns+1)%5;
         else if(hit(x,y,l.bx,l.y+200,180,34))u->art=!u->art;
@@ -486,25 +539,45 @@ static uint32_t mix(uint32_t a,uint32_t b,unsigned t){
         out|=(v/255u)<<shift;
     }return out;
 }
+/* Resolution-independent scene: stable normalized positions and analytic
+ * sphere, rendered with monotone edge walking and blended one-pixel edges.
+ * The gradient groups identical bands, reducing painter dispatch. */
 static void cosmic(const moros_painter*p,int x,int y,int w,int h,uint32_t seed){
     const uint32_t palette[]={0x55417e,0x24536e,0x663b6b,0x2e6659};
     uint32_t color=palette[seed%4u];
     if(w<20||h<16)return;
-    for(int j=0;j<h;j++){
+    int j=0;
+    while(j<h){
         unsigned t=(unsigned)(j<h/2?j:h-j)*110u/(unsigned)(h/2);
-        p->rect(x,y+j,w,1,mix(0x0d1123,color,t));
+        int end=j+1;
+        while(end<h&&((unsigned)(end<h/2?end:h-end)*110u/(unsigned)(h/2))==t)end++;
+        p->rect(x,y+j,w,end-j,mix(0x0d1123,color,t));j=end;
     }
-    for(unsigned i=0;i<30;i++){
-        seed=seed*1664525u+1013904223u;int sx=(int)(seed%(unsigned)w);
-        seed=seed*1664525u+1013904223u;int sy=(int)(seed%(unsigned)h);
+    unsigned stars=(unsigned)((uint64_t)w*(unsigned)h/1100u);
+    if(stars<24)stars=24;
+    if(stars>320)stars=320;
+    for(unsigned i=0;i<stars;i++){
+        seed=seed*1664525u+1013904223u;int sx=(int)(((uint64_t)(seed>>16)*(unsigned)w)>>16);
+        seed=seed*1664525u+1013904223u;int sy=(int)(((uint64_t)(seed>>16)*(unsigned)h)>>16);
         p->rect(x+sx,y+sy,1,1,i%6?0x7586b0:0xd7e3ff);
     }
-    int r=min(h/3,w/5),cx=x+w-r-12,cy=y+h/2;
-    if(r<5||cx-r<x)return;
-    for(int dy=-r;dy<=r;dy++){
-        int half=r;while(half*half+dy*dy>r*r)half--;
-        unsigned shade=(unsigned)(dy+r)*150u/(unsigned)(2*r);
-        p->rect(cx-half,cy+dy,half*2+1,1,mix(color,0x14172c,shade));
+    int r=min(h/3,w/4),cx=x+w-r-12,cy=y+h/2;
+    if(r<5||cx-r-1<x||cx+r+1>=x+w)return;
+    int half=r,rr=r*r;
+    for(int dy=0;dy<=r;dy++){
+        while(half>0&&half*half+dy*dy>rr)half--;
+        for(int sign=-1;sign<=1;sign+=2){
+            if(!dy&&sign==1)continue;
+            int py=cy+sign*dy;
+            unsigned shade=(unsigned)(r+sign*dy)*150u/(unsigned)(2*r);
+            uint32_t body=mix(color,0x14172c,shade);
+            unsigned t=(unsigned)(py-y<h/2?py-y:h-(py-y))*110u/(unsigned)(h/2);
+            uint32_t back=mix(0x0d1123,color,t);
+            p->rect(cx-half,py,half*2+1,1,body);
+            unsigned coverage=(unsigned)(rr-half*half-dy*dy)*255u/(unsigned)(2*half+1);
+            if(coverage>255)coverage=255;
+            if(coverage){uint32_t edge=mix(back,body,coverage);p->rect(cx-half-1,py,1,1,edge);p->rect(cx+half+1,py,1,1,edge);}
+        }
     }
     for(int dx=-r-6;dx<=r+6;dx++){
         int px=cx+dx,py=cy-dx/3;
@@ -565,6 +638,21 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
     else if(u->view==MV_SETTINGS)button(p,theme,l.x+10,l.y+l.h-48,120,26,"STUDIO F10",1);
     else p->text(l.x+18,l.y+l.h-34,"NATIVE PREVIEW",1,DIM);
     p->text(l.bx,l.y+64,views[u->view],theme->large?3:2,INK);
+    if(u->modal==MM_CARD_SIZE){
+        int x=l.bx,y=l.y+90,w=l.bw,h=l.h-104,by=y+h-36;
+        rounded(p,theme,x,y,w,h,EDGE);rounded(p,theme,x+1,y+1,w-2,h-2,BG);
+        textfit(p,x+12,y+10,"ADAPTIVE GAME CARDS",2,w-24,INK);
+        textfit(p,x+12,y+32,"TYPE PIXELS / TAB SWITCHES FIELD / ARROWS ADJUST",1,w-24,DIM);
+        rounded(p,theme,x+12,y+54,w-24,34,u->size_field==0?ACTIVE:PANEL);
+        textfit(p,x+22,y+66,"CARD WIDTH",1,120,INK);num(p,x+160,y+66,u->size_width,ACCENT_TEXT);
+        rounded(p,theme,x+12,y+100,w-24,34,u->size_field==1?ACTIVE:PANEL);
+        textfit(p,x+22,y+112,"ART HEIGHT",1,120,INK);num(p,x+160,y+112,u->size_height,ACCENT_TEXT);
+        textfit(p,x+12,y+150,"WIDTH 144-1024 / ART 48-1024 / ZERO AUTO",1,w-24,DIM);
+        textfit(p,x+12,y+166,"FITS AVAILABLE SCREEN SPACE WITHOUT STRETCHING",1,w-24,DIM);
+        if(u->modal_status)textfit(p,x+12,y+h-54,"SIZE OUTSIDE SUPPORTED RANGE",1,w-24,INK);
+        button(p,theme,x+12,by,100,24,"APPLY",1);button(p,theme,x+120,by,100,24,"AUTO",0);button(p,theme,x+w-86,by,74,24,"CANCEL",0);
+        return;
+    }
     if(u->modal==MM_ACCENT){
         int x=l.bx,y=l.y+90,w=l.bw,h=l.h-104,by=y+h-36;
         rounded(p,theme,x,y,w,h,EDGE);rounded(p,theme,x+1,y+1,w-2,h-2,BG);
@@ -660,6 +748,7 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
         button(p,theme,l.bx,l.y+200,180,34,u->art?"SPACE ART ON":"SPACE ART OFF",1);
         button(p,theme,l.bx+192,l.y+200,180,34,"CUSTOM ACCENT F9",1);
         button(p,theme,l.bx,l.y+250,180,34,u->expansive?"EXPANSIVE WINDOW":"COMPACT WINDOW",1);
+        button(p,theme,l.bx+192,l.y+250,180,34,"CARD SIZE UP",1);
         const char*pref_state[]={"SESSION ONLY / STORAGE UNAVAILABLE","F2 SAVE PREFERENCES","UNSAVED / F2 SAVE","PREFERENCES SAVED","PREFERENCE STORAGE ERROR"};
         textfit(p,l.bx,l.y+l.h-34,pref_state[u->pref_status],1,l.bw,ACCENT_TEXT);return;
     }
@@ -697,12 +786,12 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
         p->rect(x+4,y+4,3,ch-8,sel?ACCENT:EDGE);
         const char*source=g->source>=MOROS_STEAM&&g->source<=MOROS_LOCAL?sources[g->source]:"UNKNOWN";
         if(!u->density){
-            if(u->art)cosmic(p,x+9,y+4,cw-15,62,hash_id(g->id));
-            else rounded(p,theme,x+9,y+4,cw-15,62,0x202840);
+            if(u->art)cosmic(p,x+9,y+4,cw-15,l.ah,hash_id(g->id));
+            else rounded(p,theme,x+9,y+4,cw-15,l.ah,PANEL);
             textfit(p,x+15,y+12,source,1,cw-30,u->art&&u->palette==5?0xfaf7f0:INK);
-            textfit(p,x+13,y+74,g->title,1,cw-34,INK);
-            textfit(p,x+13,y+91,u->catalog?moros_platform_name(u->catalog->fields[indices[i]].platform):source,1,cw-86,DIM);
-            textfit(p,x+cw-65,y+91,g->installed?"LOCAL":"REMOTE",1,58,ACCENT_TEXT);
+            textfit(p,x+13,y+l.ah+12,g->title,1,cw-34,INK);
+            textfit(p,x+13,y+l.ah+29,u->catalog?moros_platform_name(u->catalog->fields[indices[i]].platform):source,1,cw-86,DIM);
+            textfit(p,x+cw-65,y+l.ah+29,g->installed?"LOCAL":"REMOTE",1,58,ACCENT_TEXT);
         }else{
             textfit(p,x+13,y+6,g->title,1,cw-150,INK);
             textfit(p,x+13,y+18,source,1,cw-150,DIM);
