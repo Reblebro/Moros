@@ -71,3 +71,5 @@ Native decoded cover artwork support now includes aspect-preserving fit, area-fi
 
 ## Densify
 Compact settings window, responsive two-column controls and larger QHD game title typography.
+
+Approved icon intake is optional at review build time. Only owner-supplied exact files are accepted; source hashes are recorded. Until actual originals are available, review screenshots must be identified as placeholder desktop assets.

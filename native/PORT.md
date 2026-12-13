@@ -51,3 +51,6 @@ The Control Center guest witness changes the launch restriction in the Privacy c
 
 ## Densify
 Settings use a bounded 1120x620 window, shared responsive hit geometry, two-column controls with larger labels on wide viewports, compact inline rows at small sizes, and larger QHD game titles. Tests cover actual bounds and the second category/card hitboxes. Existing preferences and profile layout remain unchanged.
+
+## Approved icon intake
+The pinned review checkout predates the owner's icon bundle and draws letter placeholders. Optional `--owner-assets` points to the exact asset directory from Voramnia USB Trial 13. It requires `naroth-emblem-64.png`, `aether-original.webp`, and `moros-64.webp` and emits source SHA-256 provenance. Native static alpha-composited imagery adds no runtime decoder. Existing review tiles use 48px desktop icons and a 24px Moros top-bar icon, not the production desktop's 64px geometry. No originals were available in the connected checkout, so default CI continues with the unmodified baseline placeholders. Synthetic intake tests are not original artwork evidence. Production icon layout remains owned by Voramnia.
