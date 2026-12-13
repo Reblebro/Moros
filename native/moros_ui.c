@@ -151,7 +151,7 @@ static size_t collect(const moros_ui*u,size_t offset,size_t*out,size_t cap,size_
 }
 static int catalog_view(const moros_ui*u){return u->view==MV_HOME||u->view==MV_LIBRARY||u->view==MV_EMULATION;}
 static void set_view(moros_ui*u,unsigned v){
-    unsigned old=u->view;size_t selected=u->selected;int was_catalog=catalog_view(u);
+    size_t selected=u->selected;int was_catalog=catalog_view(u);
     u->modal=MM_NONE;u->view=v%MV_COUNT;
     int same_kind=was_catalog&&catalog_view(u);
     if(!same_kind||!(u->controls&MOPT_KEEP_FILTER)){
@@ -161,7 +161,7 @@ static void set_view(moros_ui*u,unsigned v){
     if(!same_kind||!(u->controls&MOPT_KEEP_SEARCH)){u->query_length=0;u->query[0]=0;}
     reset_selection(u);
     if(same_kind&&(u->controls&MOPT_KEEP_SELECTION)){size_t total=0;collect(u,0,0,0,&total);u->selected=total?(selected<total?selected:total-1):0;}
-    (void)old;bump(u);
+    bump(u);
 }
 static void favorite(moros_ui*u){
     size_t index;
@@ -605,6 +605,7 @@ int moros_ui_click(moros_ui*u,int w,int h,int x,int y,moros_dispatch send,void*c
         if(hit(x,y,l.bx+192,l.y+100,180,34)){profiles_open(u);return 0;}
         if(hit(x,y,l.bx+192,l.y+200,180,34)){accent_open(u);return 0;}
         if(hit(x,y,l.bx+192,l.y+250,180,34)){size_open(u);return 0;}
+        if(hit(x,y,l.bx,l.y+294,180,34)){open_studio(u);return 0;}
         if(hit(x,y,l.bx,l.y+100,180,34))u->density=!u->density;
         else if(hit(x,y,l.bx,l.y+150,180,34))u->columns=(u->columns+1)%5;
         else if(hit(x,y,l.bx,l.y+200,180,34))u->art=!u->art;
@@ -912,6 +913,7 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
         button(p,theme,l.bx+192,l.y+200,180,34,"CUSTOM ACCENT F9",1);
         button(p,theme,l.bx,l.y+250,180,34,u->expansive?"EXPANSIVE WINDOW":"COMPACT WINDOW",1);
         button(p,theme,l.bx+192,l.y+250,180,34,"CARD SIZE UP",1);
+        button(p,theme,l.bx,l.y+294,180,34,"APPEARANCE STUDIO F10",1);
         const char*pref_state[]={"SESSION ONLY / STORAGE UNAVAILABLE","F2 SAVE PREFERENCES","UNSAVED / F2 SAVE","PREFERENCES SAVED","PREFERENCE STORAGE ERROR"};
         textfit(p,l.bx,l.y+l.h-34,pref_state[u->pref_status],1,l.bw,ACCENT_TEXT);return;
     }
@@ -974,7 +976,7 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
         if(g->favorite&&!(u->controls&MOPT_HIDE_FAVORITE))p->text(x+cw-18,y+8,"F",1,ACCENT_TEXT);
     }
     if(u->status!=MS_IDLE)textfit(p,l.bx,l.y+l.h-64,status[u->status],1,l.bw,ACCENT_TEXT);
-    else if(n&&!(u->controls&MOPT_HIDE_STATUS)){const char*state[]={"SESSION LIBRARY","F2 SAVE LIBRARY","UNSAVED LIBRARY / F2 SAVE","LIBRARY SAVED","LIBRARY STORAGE ERROR"};textfit(p,l.bx,l.y+l.h-64,state[u->library_status],1,l.bw,ACCENT_TEXT);}
+    else if((n&&!(u->controls&MOPT_HIDE_STATUS))||u->library_status==MPS_ERROR){const char*state[]={"SESSION LIBRARY","F2 SAVE LIBRARY","UNSAVED LIBRARY / F2 SAVE","LIBRARY SAVED","LIBRARY STORAGE ERROR"};textfit(p,l.bx,l.y+l.h-64,state[u->library_status],1,l.bw,ACCENT_TEXT);}
     if(!(u->controls&MOPT_HIDE_PAGE_BUTTONS)){button(p,theme,l.bx,l.y+l.h-44,50,30,"PREV",0);button(p,theme,l.bx+56,l.y+l.h-44,50,30,"NEXT",0);}
     if(!(u->controls&MOPT_HIDE_COUNT)){num(p,l.bx+116,l.y+l.h-35,total,DIM);textfit(p,l.bx+116,l.y+l.h-22,"MATCHES",1,l.bw-394,DIM);}
     button(p,theme,l.x+l.w-288,l.y+l.h-44,66,30,"DETAILS",n>0);

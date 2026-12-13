@@ -109,6 +109,13 @@ def main():
                         ("f10",1,4,0,1,"studio-reopen"),
                         ("right",1,4,0,1,"active-bare"),
                         ("ret",1,4,0,1,"active-applied"),
+                        ("down",1,4,0,1,"controls-open"),
+                        *[("tab",1,4,0,1,"controls-group-"+str(i)) for i in range(5)],
+                        ("down",1,4,0,1,"controls-launch-row"),
+                        ("right",1,4,0,1,"controls-draft"),
+                        ("esc",1,4,0,1,"controls-confirm"),
+                        ("esc",1,4,0,1,"controls-resumed"),
+                        ("ret",1,4,0,1,"controls-applied"),
                         ("f2",1,4,0,1,"saved"),
                     ]
                 elif not mode:
@@ -150,16 +157,20 @@ def main():
                     if name in ("profiles","profile-stored","profiles-restored","profile-loaded"):modal_expected=6
                     elif name in ("profile-name","profile-name-v","profile-name-v1"):modal_expected=7
                     elif name in ("studio-reopen","active-bare"):modal_expected=4
+                    if name.startswith("controls-") and name!="controls-applied":modal_expected=12 if name=="controls-confirm" else 11
                     if gate.last_value(data,"MOROS MODAL")!=modal_expected:raise RuntimeError("Unexpected native dialog state")
                     expected_palette=2 if a.prefs=="restore" or name in ("mixed-void","studio-confirm","studio-resumed","studio-confirm-again","studio-applied","saved") or (a.prefs=="write" and name=="closed") else 1 if name in ("bare-bones","palette-row") else 0
                     if a.prefs=="write" and (name.startswith("accent-") or name in ("profiles","profile-name","profile-name-v","profile-name-v1","profile-stored","profiles-closed","studio-reopen")):expected_palette=2
-                    if a.prefs=="write" and name in ("active-bare","active-applied","saved","closed"):expected_palette=1
+                    if a.prefs=="write" and (name.startswith("controls-") or name in ("active-bare","active-applied","saved","closed")):expected_palette=1
                     if a.prefs=="restore":expected_palette=2 if name in ("profile-loaded","profiles-closed","closed") else 1
                     expected_profile=int(a.prefs=="restore" or (a.prefs=="write" and name in ("profile-stored","profiles-closed","studio-reopen","active-bare","active-applied","saved","closed")))
+                    if a.prefs=="write" and name.startswith("controls-"):expected_profile=1
                     if gate.last_value(data,"MOROS PROFILE USED")!=expected_profile or (expected_profile and gate.last_value(data,"MOROS PROFILE PALETTE")!=2):raise RuntimeError("Profile was not retained")
                     expected_accent=0x1ff44aa if (a.prefs=="write" and name in ("accent-applied","profiles","profile-name","profile-name-v","profile-name-v1","profile-stored","profiles-closed","studio-reopen")) or (a.prefs=="restore" and name in ("profile-loaded","profiles-closed","closed")) else 0
                     if gate.last_value(data,"MOROS ACCENT")!=expected_accent:raise RuntimeError("Wrong active custom accent")
                     if expected_profile and gate.last_value(data,"MOROS PROFILE ACCENT")!=0x1ff44aa:raise RuntimeError("Custom accent lost from profile")
+                    expected_controls=(1<<21) if a.prefs=="restore" or (a.prefs=="write" and name in ("controls-applied","saved","closed")) else 0
+                    if gate.last_value(data,"MOROS CONTROLS LOW")!=expected_controls or gate.last_value(data,"MOROS CONTROLS HIGH")!=0:raise RuntimeError("Global behavior control was lost or applied prematurely")
                     expected_finish=int(expected_palette!=0)
                     if (gate.last_value(data,"MOROS PALETTE"),gate.last_value(data,"MOROS FINISH"))!=(expected_palette,expected_finish):
                         raise RuntimeError("Appearance chunk unexpectedly modified another chunk")
@@ -180,7 +191,7 @@ def main():
                         start=1032*512;block=after[start:start+512]
                         if after[:start]!=before[:start] or after[start+512:]!=before[start+512:]:raise RuntimeError("Preference save modified unrelated sectors")
                         if block[:8]!=b"MOROPF01" or struct.unpack_from("<Q",block,8)[0]!=1 or block[16:23]!=bytes([1,1,0,0,1,1,0]) or struct.unpack_from("<I",block,508)[0]!=zlib.crc32(block[:508]):raise RuntimeError("Invalid saved preferences")
-                        if block[23]!=1 or block[24:56]!=bytes([1])+b"V1".ljust(24,b"\0")+bytes([1,1,0,0,2,1,0]) or any(block[56:216]) or struct.unpack_from("<II",block,216)!=(0,0x1ff44aa) or any(block[224:508]):raise RuntimeError("Invalid saved profile record")
+                        if block[23]!=1 or block[24:56]!=bytes([1])+b"V1".ljust(24,b"\0")+bytes([1,1,0,0,2,1,0]) or any(block[56:216]) or struct.unpack_from("<II",block,216)!=(0,0x1ff44aa) or any(block[224:272]) or struct.unpack_from("<Q",block,272)[0]!=(1<<21) or any(block[280:508]):raise RuntimeError("Invalid saved profile or control record")
                 if a.library:
                     after=state.read_bytes()
                     if a.library=="restore":

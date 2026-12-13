@@ -156,4 +156,20 @@ int main(void){
         for(unsigned i=0;i<8;i++){moros_ui_draw(&u,W,H,&p);moros_ui_key(&u,MK_NEXT,W,H,0,0);}
         moros_ui_key(&u,MK_ESCAPE,W,H,0,0);assert(!u.modal);
     }
+    /* Every descriptor can change a draft; no committed option changes before Apply. */
+    moros_ui_init(&u);u.view=MV_SETTINGS;
+    moros_ui_key(&u,MK_DOWN,W,H,0,0);
+    const unsigned counts[]={5,5,5,5,5,3,4,3};
+    unsigned changed=0;
+    for(unsigned group=0;group<8;group++){
+        for(unsigned row=0;row<counts[group];row++){
+            uint64_t before=u.control_draft;
+            moros_ui_key(&u,MK_RIGHT,W,H,0,0);
+            assert(before!=u.control_draft&&moros_controls_valid(u.control_draft)&&!u.controls);changed++;
+            moros_ui_key(&u,MK_DOWN,W,H,0,0);
+        }
+        moros_ui_key(&u,MK_NEXT,W,H,0,0);
+    }
+    assert(changed==35);
+    moros_ui_key(&u,MK_ENTER,W,H,0,0);assert(u.controls&&moros_controls_valid(u.controls));
 }

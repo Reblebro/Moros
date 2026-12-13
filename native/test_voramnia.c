@@ -49,5 +49,11 @@ int main(void){
     f=fopen("moros-native-1440p-adaptive.ppm","wb");assert(f);
     fprintf(f,"P6\n2560 1440\n255\n");
     for(unsigned long i=0;i<n;i++){uint32_t v=pixels[i];fputc((v>>16)&255,f);fputc((v>>8)&255,f);fputc(v&255,f);}
+    assert(!fclose(f));
+    d.moros.view=MV_SETTINGS;moros_ui_key(&d.moros,MK_DOWN,d.w,d.h,0,0);
+    draw_desktop(&b,&d);
+    f=fopen("moros-native-1440p-settings.ppm","wb");assert(f);
+    fprintf(f,"P6\n2560 1440\n255\n");
+    for(unsigned long i=0;i<n;i++){uint32_t v=pixels[i];fputc((v>>16)&255,f);fputc((v>>8)&255,f);fputc(v&255,f);}
     assert(!fclose(f));free(pixels);return 0;
 }
