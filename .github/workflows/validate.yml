@@ -111,7 +111,7 @@ jobs:
           cc -std=c11 -Wall -Wextra -Werror -fsanitize=undefined -I/tmp/voramnia-review/src native/test_voramnia.c /tmp/voramnia-review/src/{desktop,graphics,input,moros_native,moros_catalog,moros_prefs,moros_library_store,moros_art,moros_ui}.c -o /tmp/moros-voramnia-test
           /tmp/moros-voramnia-test
           mkdir -p native-evidence
-          mv moros-native-1440p-*.ppm native-evidence/
+          mv moros-native-*.ppm native-evidence/
           git -C /tmp/voramnia-review diff --check
 
       - name: Boot Voramnia and interact with native Moros

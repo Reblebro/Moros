@@ -54,21 +54,26 @@ typedef struct {int x,y,w,h,bx,bw,ry,rh,rows,cols,cw,ah;} layout;
 static int min(int a,int b){return a<b?a:b;}
 static layout measure(int w,int h,const moros_ui*u){
     layout l;
-    l.w=min(u->expansive?2200:1360,w-32);l.h=min(u->expansive?1180:860,h-96);
-    if(u->view==MV_SETTINGS){l.w=min(1120,w-32);l.h=min(620,h-96);}
+    /* Native physical pixels: use both axes so ultrawide short screens
+     * retain the small-display layout. Never stretch a composed framebuffer. */
+    int uhd=w>=3200&&h>=1800, qhd=w>=1920&&h>=1080;
+    l.w=min(u->expansive?(uhd?3200:2200):(uhd?1800:1360),w-32);
+    l.h=min(u->expansive?(uhd?1760:1180):(uhd?1080:860),h-96);
+    if(u->view==MV_SETTINGS){l.w=min(uhd?1480:1120,w-32);l.h=min(uhd?760:620,h-96);}
     l.x=(w-l.w)/2;l.y=(h-l.h)/2;
     l.bx=l.x+146;l.bw=l.w-160;l.ry=l.y+124;
-    int target=u->card_width?(int)u->card_width+6:230;
-    int fit=min(u->card_width?12:4,l.bw/target);if(fit<1)fit=1;
+    int target=u->card_width?(int)u->card_width+6:uhd?480:qhd?340:230;
+    int fit=min(u->card_width?12:uhd?6:qhd?5:4,l.bw/target);if(fit<1)fit=1;
     l.cols=u->density?1:(u->columns?min((int)u->columns,fit):fit);
     l.cw=l.bw/l.cols;
     if(!u->density&&u->card_width)l.cw=min(l.cw,target);
     int room=l.y+l.h-70-l.ry;
-    l.ah=min(u->art_height?(int)u->art_height:62,room-62);
+    l.ah=min(u->art_height?(int)u->art_height:uhd?220:qhd?132:62,room-62);
     if(l.ah<16)l.ah=16;
     l.rh=u->density?36:l.ah+62;
     const int limits[]={MAX_ROWS,2,4,8};
     l.rows=min(limits[moros_choice(u->controls,MOPT_ROWS_SHIFT,3)],(l.y+l.h-70-l.ry)/l.rh);if(l.rows<1)l.rows=1;
+    if(l.rows*l.cols>MAX_CARDS)l.rows=MAX_CARDS/l.cols;
     return l;
 }
 void moros_ui_bounds(const moros_ui*u,int w,int h,int*x,int*y,int*width,int*height){
@@ -523,9 +528,9 @@ static control_layout control_measure(layout l){
     a.tabw=min((a.w-24)/4,a.scale==2?170:112);
     a.tabh=a.scale==2?28:21;
     a.rows_y=a.y+34+2*a.tabh+6;
-    a.cols=a.w>=740?2:1;
+    a.cols=a.w>=1200?3:a.w>=740?2:1;
     a.cellw=(a.w-24)/a.cols;
-    a.rowh=a.cols==2?58:24;
+    a.rowh=a.cols>1?64:24;
     a.footer=a.y+a.h-36;
     return a;
 }
@@ -676,7 +681,9 @@ static void num(const moros_painter*p,int x,int y,size_t n,uint32_t color){
 static void button(const moros_painter*p,const moros_style*theme,int x,int y,int w,int h,const char*s,int selected){
     rounded(p,theme,x,y,w,h,selected?ACTIVE:PANEL);
     p->rect(x+4,y+3,w-8,1,selected?ACCENT:EDGE);
-    textfit(p,x+9,y+(h-7)/2,s,1,w-16,selected?INK:DIM);
+    unsigned len=0;while(s[len]&&len<96)len++;
+    int z=h>=30&&len*12u<=(unsigned)(w>16?w-16:0)?2:1;
+    textfit(p,x+9,y+(h-7*z)/2,s,z,w-16,selected?INK:DIM);
 }
 static uint32_t hash_id(const char*s){
     uint32_t v=2166136261u;if(s)for(;*s;s++){v^=(unsigned char)*s;v*=16777619u;}return v;
@@ -779,13 +786,14 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
     moros_style local=palettes[u->palette<8?u->palette:0];local.square=u->finish;local.large=u->type;local.accent_text=local.accent;if(u->accent){local.accent=u->accent&0xffffffu;local.accent_text=local.ink;}const moros_style*theme=&local;
     rounded(p,theme,l.x,l.y,l.w,l.h,EDGE);rounded(p,theme,l.x+1,l.y+1,l.w-2,l.h-2,BG);
     if(u->art&&!(u->controls&(MOPT_NO_HEADER_ART|MOPT_FLAT_ART)))cosmic(p,l.x+6,l.y+4,l.w-12,56,0x4d4f524fu,u->controls);else rounded(p,theme,l.x+6,l.y+4,l.w-12,56,PANEL);
-    p->text(l.x+17,l.y+13,"MOROS",theme->large?4:3,u->art&&u->palette==5?0xfaf7f0:INK);if(!(u->controls&MOPT_HIDE_SUBTITLE))p->text(l.x+17,l.y+44,"OMNIVARETH GAME HUB",1,u->art&&u->palette==5?0xe3c8a2:ACCENT_TEXT);
+    p->text(l.x+17,l.y+9,"MOROS",theme->large||w>=1920?4:3,u->art&&u->palette==5?0xfaf7f0:INK);if(!(u->controls&MOPT_HIDE_SUBTITLE))p->text(l.x+17,l.y+44,"OMNIVARETH GAME HUB",1,u->art&&u->palette==5?0xe3c8a2:ACCENT_TEXT);
     button(p,theme,l.x+l.w-38,l.y+8,30,30,"X",0);
     rounded(p,theme,l.x+8,l.y+64,126,l.h-72,PANEL);
     for(unsigned i=0;i<MV_COUNT;i++){
         int y=l.y+74+(int)i*(l.h<420?38:43);
         if(u->view==i){rounded(p,theme,l.x+10,y,120,35,ACTIVE);p->rect(l.x+12,y+6,3,23,ACCENT);}
-        textfit(p,l.x+23,y+14,views[i],1,100,u->view==i?INK:DIM);
+        int label_scale=w>=1920&&i!=MV_EMULATION&&i!=MV_DOWNLOADS?2:1;
+        textfit(p,l.x+20,y+(35-7*label_scale)/2,views[i],label_scale,108,u->view==i?INK:DIM);
     }
     if(catalog_view(u))button(p,theme,l.x+10,l.y+l.h-48,120,26,"IMPORT F10",0);
     else if(u->view==MV_SETTINGS)button(p,theme,l.x+10,l.y+l.h-48,120,26,"ALL SETTINGS",1);
@@ -811,12 +819,12 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
                 int px=x+12+(int)(i%(unsigned)a.cols)*a.cellw,py=a.rows_y+(int)(i/(unsigned)a.cols)*a.rowh;
                 const control_item*s=g->items+i;unsigned v=control_value(u->control_draft,s);
                 const char*value=s->values[v<s->count?v:0];
-                if(a.cols==2){
+                if(a.cols>1){
                     rounded(p,theme,px,py,a.cellw-8,a.rowh-6,i==u->control_row?ACTIVE:PANEL);
                     textfit(p,px+10,py+8,s->label,2,a.cellw-28,INK);
-                    textfit(p,px+10,py+30,s->help,1,a.cellw-132,DIM);
-                    rounded(p,theme,px+a.cellw-110,py+25,92,19,BG);
-                    textfit(p,px+a.cellw-102,py+31,value,1,76,ACCENT_TEXT);
+                    textfit(p,px+10,py+31,s->help,1,a.cellw-132,DIM);
+                    rounded(p,theme,px+a.cellw-118,py+26,100,24,BG);
+                    textfit(p,px+a.cellw-110,py+33,value,1,84,ACCENT_TEXT);
                 }else{
                     if(i==u->control_row)rounded(p,theme,px,py,a.cellw-4,a.rowh-3,ACTIVE);
                     else p->rect(px,py+a.rowh-3,a.cellw-4,1,EDGE);
@@ -826,7 +834,11 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
                 }
             }
             if(a.cols==1)textfit(p,x+12,y+h-56,g->items[u->control_row].help,1,w-24,DIM);
-            else textfit(p,x+12,y+h-56,u->control_draft==u->controls?"NO PENDING CHANGES":"DRAFT CHANGED / APPLY TO KEEP",1,w-24,DIM);
+            else {
+                int help_y=a.rows_y+((g->count+a.cols-1)/a.cols)*a.rowh+10;
+                textfit(p,x+12,help_y,g->items[u->control_row].help,2,w-24,DIM);
+                textfit(p,x+12,y+h-56,u->control_draft==u->controls?"NO PENDING CHANGES":"DRAFT CHANGED / APPLY TO KEEP",1,w-24,DIM);
+            }
             button(p,theme,x+12,by,100,24,"APPLY",1);button(p,theme,x+120,by,100,24,"RESET DRAFT",0);button(p,theme,x+w-102,by,90,24,"CLOSE",0);
         }
         return;
@@ -931,7 +943,7 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
         p->text(l.bx,l.y+l.h-34,"NO CREDENTIALS COLLECTED",1,ACCENT_TEXT);return;
     }
     if(u->view==MV_SETTINGS){
-        p->text(l.bx,l.y+88,"LIBRARY DENSITY",1,DIM);
+        p->text(l.bx,l.y+88,"QUICK APPEARANCE",1,DIM);
         button(p,theme,l.bx,l.y+100,180,34,u->density?"COMPACT":"COMFORTABLE",1);
         button(p,theme,l.bx+192,l.y+100,180,34,"PROFILES F11",1);
         const char*cols[]={"AUTO COLUMNS","ONE COLUMN","TWO COLUMNS","THREE COLUMNS","FOUR COLUMNS"};
@@ -957,7 +969,11 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
     }
     button(p,theme,l.bx,l.y+82,100,28,filters[u->filter],u->filter!=MOROS_ALL);
     if(!(u->controls&MOPT_HIDE_SOURCE_PICKER))button(p,theme,l.bx+106,l.y+82,118,28,u->source<0?"ALL SOURCES":sources[u->source],u->source>=0);
-    if(!(u->controls&MOPT_HIDE_SEARCH)){p->text(l.bx+234,l.y+85,"SEARCH:",1,DIM);textfit(p,l.bx+234,l.y+97,u->query,1,l.bw-238,INK);}
+    if(!(u->controls&MOPT_HIDE_SEARCH)){
+        int z=w>=1920?2:1, sw=min(l.bw-238,480);
+        rounded(p,theme,l.bx+230,l.y+82,sw+4,28,PANEL);
+        textfit(p,l.bx+238,l.y+86,u->query_length?u->query:"SEARCH",z,sw-12,u->query_length?INK:DIM);
+    }
     size_t total=0,indices[MAX_CARDS],capacity=page_capacity(l);
     collect(u,0,0,0,&total);
     size_t selected=u->selected<total?u->selected:0,start=selected/capacity*capacity;
@@ -975,7 +991,8 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
         const moros_game*g=u->games+indices[i];
         int x=l.bx+(int)(i%(size_t)l.cols)*l.cw,y=l.ry+(int)(i/(size_t)l.cols)*l.rh;
         int cw=l.cw-6,ch=l.rh-6,sel=start+i==selected;
-        rounded(p,theme,x,y,cw,ch,sel?ACTIVE:PANEL);
+        rounded(p,theme,x,y,cw,ch,sel?ACCENT:EDGE);
+        rounded(p,theme,x+1,y+1,cw-2,ch-2,sel?ACTIVE:PANEL);
         p->rect(x+4,y+4,3,ch-8,sel?ACCENT:EDGE);
         const char*source=g->source>=MOROS_STEAM&&g->source<=MOROS_LOCAL?sources[g->source]:"UNKNOWN";
         if(!u->density){
@@ -993,9 +1010,10 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
                 else if(!drawn)rounded(p,theme,ax,ay,aw,ah,PANEL);
             }
             if(!(u->controls&MOPT_HIDE_SOURCE_BADGE)){rounded(p,theme,x+12,y+8,min(cw-24,96),15,PANEL);textfit(p,x+15,y+12,source,1,min(cw-30,90),INK);}
-            textfit(p,x+13,y+l.ah+12,g->title,w>=1920&&cw>=220?2:1,cw-34,INK);
-            if(!(u->controls&MOPT_HIDE_PLATFORM))textfit(p,x+13,y+l.ah+29,u->catalog?moros_platform_name(u->catalog->fields[indices[i]].platform):source,1,cw-86,DIM);
-            if(!(u->controls&MOPT_HIDE_INSTALL))textfit(p,x+cw-65,y+l.ah+29,g->installed?"LOCAL":"REMOTE",1,58,ACCENT_TEXT);
+            textfit(p,x+13,y+l.ah+12,g->title,w>=3200&&cw>=360?3:w>=1920&&cw>=220?2:1,cw-34,INK);
+            int meta_y=y+l.ah+(w>=3200&&cw>=360?39:29);
+            if(!(u->controls&MOPT_HIDE_PLATFORM))textfit(p,x+13,meta_y,u->catalog?moros_platform_name(u->catalog->fields[indices[i]].platform):source,1,cw-86,DIM);
+            if(!(u->controls&MOPT_HIDE_INSTALL))textfit(p,x+cw-65,meta_y,g->installed?"LOCAL":"REMOTE",1,58,ACCENT_TEXT);
         }else{
             textfit(p,x+13,y+6,g->title,w>=1920?2:1,cw-150,INK);
             if(!(u->controls&MOPT_HIDE_SOURCE_BADGE))textfit(p,x+13,y+(w>=1920?21:18),source,1,cw-150,DIM);

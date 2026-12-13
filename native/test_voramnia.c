@@ -4,6 +4,7 @@
 #include <assert.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 int main(void){
     struct desktop d,old;struct keyboard k={0};enum action a;
     desktop_init(&d,640,480);
@@ -54,6 +55,24 @@ int main(void){
     draw_desktop(&b,&d);
     f=fopen("moros-native-1440p-settings.ppm","wb");assert(f);
     fprintf(f,"P6\n2560 1440\n255\n");
+    for(unsigned long i=0;i<n;i++){uint32_t v=pixels[i];fputc((v>>16)&255,f);fputc((v>>8)&255,f);fputc(v&255,f);}
+    assert(!fclose(f));free(pixels);
+    desktop_init(&d,3840,2160);moros_ui_bind_catalog(&d.moros,&cat);desktop_action(&d,MOROS);
+    n=3840ul*2160ul;pixels=calloc(n,sizeof(*pixels));assert(pixels);
+    b.width=3840;b.height=2160;b.stride=3840;b.framebuffer=(uintptr_t)pixels;b.framebuffer_size=n*4;
+    draw_desktop(&b,&d);
+    f=fopen("moros-native-4k-library.ppm","wb");assert(f);
+    fprintf(f,"P6\n3840 2160\n255\n");
+    for(unsigned long i=0;i<n;i++){uint32_t v=pixels[i];fputc((v>>16)&255,f);fputc((v>>8)&255,f);fputc(v&255,f);}
+    assert(!fclose(f));
+    old=d;moros_ui_key(&d.moros,MK_RIGHT,d.w,d.h,0,0);redraw_desktop(&b,&old,&d);
+    partial=graphics_writes();uint32_t* witness=malloc(n*4);assert(witness);memcpy(witness,pixels,n*4);
+    draw_desktop(&b,&d);full=graphics_writes();assert(!memcmp(witness,pixels,n*4));free(witness);
+    printf("Moros UHD selection writes: partial=%llu full=%llu\n",(unsigned long long)partial,(unsigned long long)full);
+    assert(partial>0&&partial<full);
+    d.moros.view=MV_SETTINGS;moros_ui_key(&d.moros,MK_DOWN,d.w,d.h,0,0);draw_desktop(&b,&d);
+    f=fopen("moros-native-4k-settings.ppm","wb");assert(f);
+    fprintf(f,"P6\n3840 2160\n255\n");
     for(unsigned long i=0;i<n;i++){uint32_t v=pixels[i];fputc((v>>16)&255,f);fputc((v>>8)&255,f);fputc(v&255,f);}
     assert(!fclose(f));free(pixels);return 0;
 }

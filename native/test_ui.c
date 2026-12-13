@@ -19,8 +19,8 @@ int main(void){
     const moros_game games[]={{"a","Alpha","", "42",MOROS_STEAM,MOROS_STEAM_CLIENT,1,0},{"b","Beta","",0,MOROS_LOCAL,MOROS_EMULATION,1,1}};
     moros_ui_bind(&u,games,2);
     moros_painter p={rect,text,0,0};
-    const int sizes[][2]={{640,480},{1280,800},{2560,1440}};
-    for(unsigned j=0;j<3;j++){
+    const int sizes[][2]={{640,480},{1280,800},{2560,1440},{3840,2160}};
+    for(unsigned j=0;j<sizeof sizes/sizeof sizes[0];j++){
         W=sizes[j][0];H=sizes[j][1];
         for(unsigned i=0;i<MV_COUNT;i++){moros_ui_draw(&u,W,H,&p);moros_ui_key(&u,MK_NEXT,W,H,0,0);}
     }
@@ -131,7 +131,7 @@ int main(void){
     assert(!u.modal&&u.card_width==352&&u.art_height==240);
     moros_ui_bind(&u,games,2);u.view=MV_LIBRARY;
     const unsigned widths[]={144,192,352,512,1024},heights[]={48,62,240,512,1024};
-    for(unsigned j=0;j<3;j++){W=sizes[j][0];H=sizes[j][1];
+    for(unsigned j=0;j<sizeof sizes/sizeof sizes[0];j++){W=sizes[j][0];H=sizes[j][1];
         for(unsigned a=0;a<5;a++)for(unsigned b=0;b<5;b++){
             u.card_width=widths[a];u.art_height=heights[b];
             moros_ui_draw(&u,W,H,&p);
@@ -152,7 +152,7 @@ int main(void){
     u.controls=MOPT_WRAP_NAV|MOPT_HIDE_SEARCH;u.selected=0;
     moros_ui_key(&u,MK_LEFT,W,H,0,0);assert(u.selected==1);
     moros_ui_char(&u,'A',W,H,0,0);assert(!u.query_length);
-    for(unsigned j=0;j<3;j++){W=sizes[j][0];H=sizes[j][1];u.view=MV_SETTINGS;
+    for(unsigned j=0;j<sizeof sizes/sizeof sizes[0];j++){W=sizes[j][0];H=sizes[j][1];u.view=MV_SETTINGS;
         moros_ui_key(&u,MK_DOWN,W,H,0,0);
         for(unsigned i=0;i<8;i++){moros_ui_draw(&u,W,H,&p);moros_ui_key(&u,MK_NEXT,W,H,0,0);}
         moros_ui_key(&u,MK_ESCAPE,W,H,0,0);assert(!u.modal);
@@ -179,5 +179,14 @@ int main(void){
     moros_ui_click(&u,W,H,sx+146+12+170+8,sy+90+34+8,0,0);assert(u.control_category==1);
     moros_ui_click(&u,W,H,sx+146+12+(sw-160-24)/2+10,sy+90+34+56+6+10,0,0);
     assert(u.control_row==1&&(u.control_draft&MOPT_HIDE_REMOTE));
+    moros_ui_draw(&u,W,H,&p);
+    /* True UHD layout uses physical coordinates, including three-column settings. */
+    moros_ui_init(&u);moros_ui_bind(&u,games,2);W=3840;H=2160;
+    moros_ui_bounds(&u,W,H,&sx,&sy,&sw,&sh);assert(sw==3200&&sh==1760);
+    moros_ui_draw(&u,W,H,&p);
+    u.view=MV_SETTINGS;moros_ui_bounds(&u,W,H,&sx,&sy,&sw,&sh);assert(sw==1480&&sh==760);
+    moros_ui_key(&u,MK_DOWN,W,H,0,0);
+    moros_ui_click(&u,W,H,sx+146+12+2*(sw-160-24)/3+12,sy+90+34+56+6+10,0,0);
+    assert(u.control_row==2&&moros_choice(u.control_draft,MOPT_SOURCE_SHIFT,7)==1);
     moros_ui_draw(&u,W,H,&p);
 }
