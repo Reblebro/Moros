@@ -136,4 +136,24 @@ int main(void){
             moros_ui_draw(&u,W,H,&p);
         }
     }
+    moros_ui_init(&u);u.view=MV_SETTINGS;
+    moros_ui_key(&u,MK_DOWN,W,H,0,0);assert(u.modal==MM_CONTROL_CENTER);
+    moros_ui_key(&u,MK_RIGHT,W,H,0,0);assert(moros_choice(u.control_draft,MOPT_START_SHIFT,7)==1&&!u.controls);
+    moros_ui_draw(&u,W,H,&p);
+    for(unsigned i=0;i<8;i++){moros_ui_key(&u,MK_NEXT,W,H,0,0);moros_ui_draw(&u,W,H,&p);}
+    moros_ui_key(&u,MK_ESCAPE,W,H,0,0);assert(u.modal==MM_CONTROL_CONFIRM);
+    moros_ui_draw(&u,W,H,&p);moros_ui_key(&u,MK_LEFT,W,H,0,0);assert(!u.modal&&!u.controls);
+    moros_ui_key(&u,MK_DOWN,W,H,0,0);for(unsigned i=0;i<5;i++)moros_ui_key(&u,MK_NEXT,W,H,0,0);
+    moros_ui_key(&u,MK_DOWN,W,H,0,0);moros_ui_key(&u,MK_RIGHT,W,H,0,0);
+    moros_ui_key(&u,MK_ENTER,W,H,0,0);assert(u.controls&MOPT_BLOCK_LAUNCH);
+    moros_ui_bind(&u,games,2);u.view=MV_LIBRARY;int previous=sent;
+    moros_ui_key(&u,MK_ENTER,W,H,dispatch,&sent);assert(sent==previous&&u.status==MS_REQUEST_REJECTED);
+    u.controls=MOPT_WRAP_NAV|MOPT_HIDE_SEARCH;u.selected=0;
+    moros_ui_key(&u,MK_LEFT,W,H,0,0);assert(u.selected==1);
+    moros_ui_char(&u,'A',W,H,0,0);assert(!u.query_length);
+    for(unsigned j=0;j<3;j++){W=sizes[j][0];H=sizes[j][1];u.view=MV_SETTINGS;
+        moros_ui_key(&u,MK_DOWN,W,H,0,0);
+        for(unsigned i=0;i<8;i++){moros_ui_draw(&u,W,H,&p);moros_ui_key(&u,MK_NEXT,W,H,0,0);}
+        moros_ui_key(&u,MK_ESCAPE,W,H,0,0);assert(!u.modal);
+    }
 }

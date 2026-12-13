@@ -65,3 +65,6 @@ Enter six RGB hex digits in Settings > Custom Accent (F9), preview a swatch and 
 Exact pixel geometry with screen-fit limits, persistent profile dimensions, procedural destination-resolution artwork, linear-time planet edges, adaptive star budgets, and window-region redraw. Native external cover-art decoding/provider integration is still pending.
 
 Native decoded cover artwork support now includes aspect-preserving fit, area-filtered downsizing, bilinear enlargement and clipped framebuffer row output. The provider must supply decoded cached pixels; production filesystem/store art providers remain pending.
+
+## Control Center
+35 real settings across eight categories, in a single native descriptor-driven surface. Global behavior is independent of appearance profiles. Draft/apply/discard, contextual descriptions, configurable artwork and page budgets, input, privacy and diagnostics. Existing storage journal and no added runtime dependencies. Open All Settings from Settings (Down).

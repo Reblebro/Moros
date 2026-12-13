@@ -24,6 +24,7 @@ size_t moros_page(const moros_game *games,size_t count,moros_query q,size_t offs
         if(!contains(g->title,q.query))continue;
         if(total>=offset&&written<capacity)indices[written++]=i;
         total++;
+        if(!matched&&written==capacity)break;
     }
     if(matched)*matched=total;
     return written;

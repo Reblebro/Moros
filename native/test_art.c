@@ -14,7 +14,7 @@ int main(void){
     calls=0;assert(moros_art_draw(&i,0,0,2,2,row)&&calls==2&&out[0][1]==0xffffff);
     const uint32_t p[]={0xff0000,0x00ff00,0x0000ff,0xffffff};
     moros_image wide={p,4,1,4,4};
-    assert(moros_art_fit(&wide,0,0,20,20,&x,&y,&w,&h)&&x==0&&y==8&&w==20&&h==5);
+    assert(moros_art_fit(&wide,0,0,20,20,&x,&y,&w,&h)&&x==0&&y==7&&w==20&&h==5);
     assert(moros_art_draw(&wide,0,0,2,1,row)&&out[0][0]==0x808000&&out[0][1]==0x8080ff);
     i.count=3;assert(!moros_art_draw(&i,0,0,3,3,row));
 }

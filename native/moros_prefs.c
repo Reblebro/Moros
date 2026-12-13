@@ -5,13 +5,16 @@ static void put(unsigned char*p,uint64_t v,unsigned n){for(unsigned i=0;i<n;i++)
 static uint32_t crc(const unsigned char*p,unsigned n){
     uint32_t c=~0u;for(unsigned i=0;i<n;i++){c^=p[i];for(unsigned j=0;j<8;j++)c=(c>>1)^((0u-(c&1u))&0xedb88320u);}return ~c;
 }
-static int valid(const moros_preferences*p){return p&&p->density<=1&&p->columns<=4&&p->art<=1&&p->expansive<=1&&p->palette<8&&p->finish<=1&&p->type<=1&&(p->card_width==0||(p->card_width>=144&&p->card_width<=1024))&&(p->art_height==0||(p->art_height>=48&&p->art_height<=1024))&&(p->accent==0||(p->accent>=0x1000000u&&p->accent<=0x1ffffffu));}
+int moros_controls_valid(uint64_t v){
+    return !(v&~MOPT_MASK)&&!(v&(UINT64_C(3)<<30))&&moros_choice(v,MOPT_START_SHIFT,7)<6&&moros_choice(v,MOPT_SOURCE_SHIFT,7)<6&&moros_choice(v,MOPT_ART_SHIFT,3)<3;
+}
+static int valid(const moros_preferences*p){return p&&p->density<=1&&p->columns<=4&&p->art<=1&&p->expansive<=1&&p->palette<8&&p->finish<=1&&p->type<=1&&moros_controls_valid(p->controls)&&(p->card_width==0||(p->card_width>=144&&p->card_width<=1024))&&(p->art_height==0||(p->art_height>=48&&p->art_height<=1024))&&(p->accent==0||(p->accent>=0x1000000u&&p->accent<=0x1ffffffu));}
 static void encode_pref(unsigned char*b,const moros_preferences*p){
     b[0]=(unsigned char)p->density;b[1]=(unsigned char)p->columns;b[2]=(unsigned char)p->art;b[3]=(unsigned char)p->expansive;
     b[4]=(unsigned char)p->palette;b[5]=(unsigned char)p->finish;b[6]=(unsigned char)p->type;
 }
 static int decode_pref(const unsigned char*b,moros_preferences*p){
-    moros_preferences v={b[0],b[1],b[2],b[3],b[4],b[5],b[6],0,0,0};
+    moros_preferences v={b[0],b[1],b[2],b[3],b[4],b[5],b[6],0,0,0,0};
     if(!valid(&v))return 0;
     *p=v;return 1;
 }
@@ -36,7 +39,7 @@ int moros_profile_set(moros_profiles*p,unsigned slot,const char*name,const moros
     if(!p||slot>=MOROS_PROFILE_COUNT||!valid(appearance)||!name_length(name,&n))return 0;
     /* Copy before modifying to allow name/appearance aliases. */
     char temp[MOROS_PROFILE_NAME];for(unsigned i=0;i<MOROS_PROFILE_NAME;i++)temp[i]=i<n?name[i]:0;
-    moros_preferences a=*appearance;moros_profile*s=p->slot+slot;
+    moros_preferences a=*appearance;a.controls=0;moros_profile*s=p->slot+slot;
     for(unsigned i=0;i<MOROS_PROFILE_NAME;i++)s->name[i]=temp[i];
     s->appearance=a;s->used=1;return 1;
 }
@@ -59,7 +62,8 @@ static int decode(const unsigned char*p,moros_preferences*out,moros_profiles*pro
     out->accent=(uint32_t)get(p+COLOR_BASE,4);if(!valid(out))return -1;
     enum { SIZE_BASE=COLOR_END, SIZE_END=SIZE_BASE+4*(MOROS_PROFILE_COUNT+1) };
     out->card_width=(unsigned)get(p+SIZE_BASE,2);out->art_height=(unsigned)get(p+SIZE_BASE+2,2);if(!valid(out))return -1;
-    for(unsigned i=SIZE_END;i<508;i++)if(p[i])return -1;
+    out->controls=get(p+SIZE_END,8);if(!moros_controls_valid(out->controls))return -1;
+    for(unsigned i=SIZE_END+8;i<508;i++)if(p[i])return -1;
     moros_profiles_init(profiles);
     if(!p[23]){
         for(unsigned i=24;i<COLOR_BASE;i++)if(p[i])return -1;
@@ -116,6 +120,7 @@ int moros_prefs_save_all(const moros_pref_io*io,const moros_preferences*p,const 
     put(block+8,gen+1,8);encode_pref(block+16,p);
     const unsigned color_base=24+32*MOROS_PROFILE_COUNT;put(block+color_base,p->accent,4);
     const unsigned size_base=color_base+4*(MOROS_PROFILE_COUNT+1);put(block+size_base,p->card_width,2);put(block+size_base+2,p->art_height,2);
+    put(block+size_base+4*(MOROS_PROFILE_COUNT+1),p->controls,8);
     for(unsigned i=0;i<MOROS_PROFILE_COUNT;i++){
         const moros_profile*s=profiles->slot+i;unsigned n;
         if(s->used>1)return -1;
