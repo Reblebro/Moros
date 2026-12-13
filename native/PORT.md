@@ -57,3 +57,6 @@ The pinned review checkout predates the owner's icon bundle and draws letter pla
 
 ## Native UHD visual pass
 Display-aware physical layouts support 2560x1440 and 3840x2160; at UHD the expansive launcher is 3200x1760 and settings are bounded to 1480x760. Defaults use taller artwork and up to six responsive columns; explicit card sizes remain literal pixels. Text sizes adapt to available space, selected cards have accent outlines, search has a dedicated field, and the control center uses three columns at UHD with inline help. No new runtime dependencies or framebuffer scaling. The host native framebuffer test captures QHD and UHD fixtures and asserts the UHD regional redraw matches a full redraw byte-for-byte while writing fewer pixels. Physical display mode negotiation remains Voramnia's responsibility. Fixed the strict GCC misleading-indentation warning from the optional icon adapter. Original icon files remain unavailable.
+
+## Ultra refinement
+Witnessed same-page selection-only revisions damage only the old/new cards. Other changes retain conservative redraw. Off-damage cards are skipped. UHD framebuffer comparison requires identical pixels and fewer than one third of full redraw writes. Centered buttons, ellipsis truncation and visual toggle/selector controls. No new persistent fields or dependencies.

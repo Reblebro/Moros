@@ -75,3 +75,5 @@ Compact settings window, responsive two-column controls and larger QHD game titl
 Approved icon intake is optional at review build time. Only owner-supplied exact files are accepted; source hashes are recorded. Until actual originals are available, review screenshots must be identified as placeholder desktop assets.
 
 Native QHD/UHD layouts and actual 3840x2160 framebuffer witnesses, larger artwork, legible controls and compact responsive settings. The OS must provide the corresponding framebuffer mode; no low-resolution screenshot is upscaled.
+
+Ultra refinement adds card-level damage, native switches, centered labels and ellipsis truncation.

@@ -189,4 +189,11 @@ int main(void){
     moros_ui_click(&u,W,H,sx+146+12+2*(sw-160-24)/3+12,sy+90+34+56+6+10,0,0);
     assert(u.control_row==2&&moros_choice(u.control_draft,MOPT_SOURCE_SHIFT,7)==1);
     moros_ui_draw(&u,W,H,&p);
+    moros_ui_init(&u);moros_ui_bind(&u,games,2);
+    moros_ui before=u;moros_damage_rect damage[2];
+    moros_ui_key(&u,MK_RIGHT,W,H,0,0);
+    assert(moros_ui_selection_damage(&before,&u,W,H,damage)==2);
+    assert(damage[0].x!=damage[1].x&&damage[0].w>0&&damage[1].h>0);
+    u.status=MS_REQUEST_REJECTED;assert(!moros_ui_selection_damage(&before,&u,W,H,damage));
+    u.status=MS_IDLE;u.palette=1;assert(!moros_ui_selection_damage(&before,&u,W,H,damage));
 }

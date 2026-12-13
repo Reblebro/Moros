@@ -80,7 +80,8 @@ void moros_ui_bounds(const moros_ui*u,int w,int h,int*x,int*y,int*width,int*heig
     layout l=measure(w,h,u);*x=l.x;*y=l.y;*width=l.w;*height=l.h;
 }
 static size_t page_capacity(layout l){return (size_t)l.rows*(size_t)l.cols;}
-static void bump(moros_ui*u){u->revision++;}
+static void bump(moros_ui*u){u->selection_damage=0;u->revision++;}
+static void bump_selection(moros_ui*u){bump(u);u->selection_damage=1;}
 static void reset_selection(moros_ui*u){u->selected=0;u->status=MS_IDLE;}
 void moros_ui_init(moros_ui*u){
     if(!u)return;
@@ -88,7 +89,7 @@ void moros_ui_init(moros_ui*u){
     u->imports=0;u->import_count=0;u->import_selected=0;u->detail_index=0;u->modal=MM_NONE;u->modal_status=0;u->import_confirm=0;u->import_ctx=0;
     u->artwork=0;u->artwork_ctx=0;
     u->catalog=0;u->games=0;u->count=0;u->selected=0;u->view=MV_HOME;u->filter=MOROS_ALL;
-    u->revision=1;u->density=0;u->columns=0;u->art=1;u->expansive=1;u->palette=0;u->finish=0;u->type=0;u->accent=0;u->card_width=0;u->art_height=0;u->size_field=0;u->size_width=0;u->size_height=0;u->size_typing=0;u->accent_length=0;u->accent_hex[0]=0;u->studio_original=current(u);u->studio_row=0;u->studio_preset=0;u->studio_locks=0;u->studio_shuffle=0;u->launch_attempts=0;u->launch_accepted=0;u->pref_status=MPS_VOLATILE;u->pref_storage=0;u->pref_generation=0;u->library_generation=0;u->library_storage=0;u->library_status=MPS_VOLATILE;u->status=MS_IDLE;u->source=-1;u->query_length=0;
+    u->revision=1;u->selection_damage=0;u->density=0;u->columns=0;u->art=1;u->expansive=1;u->palette=0;u->finish=0;u->type=0;u->accent=0;u->card_width=0;u->art_height=0;u->size_field=0;u->size_width=0;u->size_height=0;u->size_typing=0;u->accent_length=0;u->accent_hex[0]=0;u->studio_original=current(u);u->studio_row=0;u->studio_preset=0;u->studio_locks=0;u->studio_shuffle=0;u->launch_attempts=0;u->launch_accepted=0;u->pref_status=MPS_VOLATILE;u->pref_storage=0;u->pref_generation=0;u->library_generation=0;u->library_storage=0;u->library_status=MPS_VOLATILE;u->status=MS_IDLE;u->source=-1;u->query_length=0;
     moros_profiles_init(&u->profiles);u->profile_selected=0;u->profile_length=0;
     for(unsigned i=0;i<sizeof u->profile_name;i++)u->profile_name[i]=0;
     for(unsigned i=0;i<sizeof u->query;i++)u->query[i]=0;
@@ -156,6 +157,29 @@ static size_t collect(const moros_ui*u,size_t offset,size_t*out,size_t cap,size_
     return k;
 }
 static int catalog_view(const moros_ui*u){return u->view==MV_HOME||u->view==MV_LIBRARY||u->view==MV_EMULATION;}
+int moros_ui_selection_damage(const moros_ui*old,const moros_ui*u,int w,int h,moros_damage_rect out[2]){
+    if(!old||!u||!out||!u->selection_damage||u->revision!=old->revision+1u||
+       !catalog_view(u)||old->view!=u->view||old->modal||u->modal||
+       old->status!=u->status||old->selected==u->selected||old->games!=u->games||
+       old->count!=u->count||old->filter!=u->filter||old->source!=u->source||
+       old->controls!=u->controls||old->density!=u->density||old->columns!=u->columns||
+       old->card_width!=u->card_width||old->art_height!=u->art_height||
+       old->palette!=u->palette||old->accent!=u->accent||old->expansive!=u->expansive||
+       old->art!=u->art||old->finish!=u->finish||old->type!=u->type||
+       old->library_status!=u->library_status||old->query_length!=u->query_length||
+       old->artwork!=u->artwork||old->artwork_ctx!=u->artwork_ctx)return 0;
+    for(unsigned i=0;i<=u->query_length;i++)if(old->query[i]!=u->query[i])return 0;
+    layout l=measure(w,h,u);size_t cap=page_capacity(l),total=0;
+    collect(u,0,0,0,&total);
+    if(old->selected>=total||u->selected>=total||old->selected/cap!=u->selected/cap)return 0;
+    size_t pos[2]={old->selected%cap,u->selected%cap};
+    for(unsigned i=0;i<2;i++){
+        out[i].x=l.bx+(int)(pos[i]%(size_t)l.cols)*l.cw;
+        out[i].y=l.ry+(int)(pos[i]/(size_t)l.cols)*l.rh;
+        out[i].w=l.cw-6;out[i].h=l.rh-6;
+    }
+    return 2;
+}
 static void set_view(moros_ui*u,unsigned v){
     size_t selected=u->selected;int was_catalog=catalog_view(u);
     u->modal=MM_NONE;u->view=v%MV_COUNT;
@@ -487,7 +511,7 @@ int moros_ui_key(moros_ui*u,enum moros_key key,int w,int h,moros_dispatch send,v
     else if(key==MK_LEFT)u->selected=u->selected?u->selected-1:(u->controls&MOPT_WRAP_NAV?total-1:0);
     else if(key==MK_RIGHT)u->selected=u->selected<total-1?u->selected+1:(u->controls&MOPT_WRAP_NAV?0:total-1);
     else return 0;
-    u->status=MS_IDLE;bump(u);return 0;
+    u->status=MS_IDLE;bump_selection(u);return 0;
 }
 void moros_ui_char(moros_ui*u,unsigned char c,int w,int h,moros_dispatch send,void*ctx){
     if(!u)return;
@@ -651,7 +675,7 @@ int moros_ui_click(moros_ui*u,int w,int h,int x,int y,moros_dispatch send,void*c
     if(hit(x,y,l.bx,l.ry,l.cw*l.cols,l.rows*l.rh)){
         size_t row=(size_t)((y-l.ry)/l.rh),col=(size_t)((x-l.bx)/l.cw);
         size_t index=start+row*(size_t)l.cols+col;
-        if(index<total){u->selected=index;u->status=MS_IDLE;bump(u);}
+        if(index<total&&index!=u->selected){u->selected=index;u->status=MS_IDLE;bump_selection(u);}
     }
     return 0;
 }
@@ -670,6 +694,7 @@ static void textfit(const moros_painter*p,int x,int y,const char*s,int scale,int
     if(max>96)max=96;
     if(!s)s="";
     for(;n<(unsigned)max&&s[n];n++){unsigned char c=(unsigned char)s[n];b[n]=(char)(c>='a'&&c<='z'?c-32:(c>=32&&c<=126?c:' '));}
+    if(s[n]&&n>=3){b[n-3]='.';b[n-2]='.';b[n-1]='.';}
     b[n]=0;p->text(x,y,b,scale,color);
 }
 static void num(const moros_painter*p,int x,int y,size_t n,uint32_t color){
@@ -683,7 +708,20 @@ static void button(const moros_painter*p,const moros_style*theme,int x,int y,int
     p->rect(x+4,y+3,w-8,1,selected?ACCENT:EDGE);
     unsigned len=0;while(s[len]&&len<96)len++;
     int z=h>=30&&len*12u<=(unsigned)(w>16?w-16:0)?2:1;
-    textfit(p,x+9,y+(h-7*z)/2,s,z,w-16,selected?INK:DIM);
+    int tw=min((int)len,w>16?(w-16)/(6*z):0)*6*z;
+    textfit(p,x+(w-tw)/2,y+(h-7*z)/2,s,z,w-16,selected?INK:DIM);
+}
+static void setting_value(const moros_painter*p,const moros_style*theme,int x,int y,int w,int h,const char*value,unsigned count){
+    if(count==2){
+        int on=value[1]=='N',track=32;
+        rounded(p,theme,x+w-track,y+3,track,h-6,on?ACTIVE:PANEL);
+        rounded(p,theme,x+w-track+2+(on?track-15:0),y+5,11,h-10,on?ACCENT:EDGE);
+        textfit(p,x+4,y+(h-7)/2,value,1,w-track-8,INK);
+    }else{
+        rounded(p,theme,x,y,w,h,PANEL);
+        textfit(p,x+6,y+(h-7)/2,value,1,w-22,ACCENT_TEXT);
+        for(int i=0;i<4;i++){p->rect(x+w-10+i,y+h/2-3+i,1,1,INK);p->rect(x+w-10+i,y+h/2+3-i,1,1,INK);}
+    }
 }
 static uint32_t hash_id(const char*s){
     uint32_t v=2166136261u;if(s)for(;*s;s++){v^=(unsigned char)*s;v*=16777619u;}return v;
@@ -823,14 +861,12 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
                     rounded(p,theme,px,py,a.cellw-8,a.rowh-6,i==u->control_row?ACTIVE:PANEL);
                     textfit(p,px+10,py+8,s->label,2,a.cellw-28,INK);
                     textfit(p,px+10,py+31,s->help,1,a.cellw-132,DIM);
-                    rounded(p,theme,px+a.cellw-118,py+26,100,24,BG);
-                    textfit(p,px+a.cellw-110,py+33,value,1,84,ACCENT_TEXT);
+                    setting_value(p,theme,px+a.cellw-118,py+26,100,24,value,s->count);
                 }else{
                     if(i==u->control_row)rounded(p,theme,px,py,a.cellw-4,a.rowh-3,ACTIVE);
                     else p->rect(px,py+a.rowh-3,a.cellw-4,1,EDGE);
                     textfit(p,px+8,py+7,s->label,1,a.cellw-120,INK);
-                    rounded(p,theme,px+a.cellw-105,py+2,96,18,PANEL);
-                    textfit(p,px+a.cellw-97,py+7,value,1,80,ACCENT_TEXT);
+                    setting_value(p,theme,px+a.cellw-105,py+2,96,18,value,s->count);
                 }
             }
             if(a.cols==1)textfit(p,x+12,y+h-56,g->items[u->control_row].help,1,w-24,DIM);
@@ -991,6 +1027,7 @@ void moros_ui_draw(const moros_ui*u,int w,int h,const moros_painter*p){
         const moros_game*g=u->games+indices[i];
         int x=l.bx+(int)(i%(size_t)l.cols)*l.cw,y=l.ry+(int)(i/(size_t)l.cols)*l.rh;
         int cw=l.cw-6,ch=l.rh-6,sel=start+i==selected;
+        if(p->visible&&!p->visible(x,y,cw,ch))continue;
         rounded(p,theme,x,y,cw,ch,sel?ACCENT:EDGE);
         rounded(p,theme,x+1,y+1,cw-2,ch-2,sel?ACTIVE:PANEL);
         p->rect(x+4,y+4,3,ch-8,sel?ACCENT:EDGE);

@@ -45,7 +45,7 @@ int main(void){
     redraw_desktop(&b,&old,&d);uint64_t partial=graphics_writes();
     draw_desktop(&b,&d);uint64_t full=graphics_writes();
     printf("Moros QHD selection writes: partial=%llu full=%llu\n",(unsigned long long)partial,(unsigned long long)full);
-    assert(partial>0&&partial<full);
+    assert(partial>0&&partial<full/3);
     d.moros.card_width=352;d.moros.art_height=240;draw_desktop(&b,&d);
     f=fopen("moros-native-1440p-adaptive.ppm","wb");assert(f);
     fprintf(f,"P6\n2560 1440\n255\n");
@@ -69,7 +69,7 @@ int main(void){
     partial=graphics_writes();uint32_t* witness=malloc(n*4);assert(witness);memcpy(witness,pixels,n*4);
     draw_desktop(&b,&d);full=graphics_writes();assert(!memcmp(witness,pixels,n*4));free(witness);
     printf("Moros UHD selection writes: partial=%llu full=%llu\n",(unsigned long long)partial,(unsigned long long)full);
-    assert(partial>0&&partial<full);
+    assert(partial>0&&partial<full/3);
     d.moros.view=MV_SETTINGS;moros_ui_key(&d.moros,MK_DOWN,d.w,d.h,0,0);draw_desktop(&b,&d);
     f=fopen("moros-native-4k-settings.ppm","wb");assert(f);
     fprintf(f,"P6\n3840 2160\n255\n");

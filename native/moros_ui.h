@@ -29,6 +29,7 @@ typedef struct {
     const moros_game *games;
     size_t count, selected;
     unsigned view, filter, revision, density, status;
+    unsigned selection_damage;
     unsigned columns, art, expansive, palette, finish, type;
     uint32_t accent;
     uint64_t controls,control_draft;
@@ -69,6 +70,8 @@ void moros_ui_refresh_catalog(moros_ui*);
 void moros_ui_bind_artwork(moros_ui*,moros_art_lookup,void*);
 void moros_ui_bind_imports(moros_ui*,const moros_import_entry*,size_t,moros_import_confirm,void*);
 void moros_ui_library_state(moros_ui*,unsigned,unsigned,uint64_t);
+typedef struct {int x,y,w,h;} moros_damage_rect;
+int moros_ui_selection_damage(const moros_ui*,const moros_ui*,int,int,moros_damage_rect[2]);
 void moros_ui_bounds(const moros_ui*,int,int,int*,int*,int*,int*);
 void moros_ui_draw(const moros_ui*,int,int,const moros_painter*);
 int moros_ui_key(moros_ui*,enum moros_key,int,int,moros_dispatch,void*);
